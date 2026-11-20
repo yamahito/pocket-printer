@@ -1,10 +1,15 @@
 import MXW01Kit
+import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct ContentView: View {
     let printer: PrinterController
+    @State private var composer = PrintComposer(mode: DitherMode(rawValue: UserDefaults.standard.string(forKey: "ditherMode") ?? "") ?? .floydSteinberg)
     @AppStorage("intensity") private var intensity = 0x5D
-    private let pattern = TestPattern.make()
+    @AppStorage("ditherMode") private var savedMode = DitherMode.floydSteinberg.rawValue
+    @State private var photoItem: PhotosPickerItem?
+    @State private var showingFileImporter = false
 
     var body: some View {
         NavigationStack {
@@ -16,8 +21,43 @@ struct ContentView: View {
                         .accessibilityIdentifier("jobStatus")
                 }
 
+                Section {
+                    PhotosPicker(selection: $photoItem, matching: .images) {
+                        Label("Choose Photo", systemImage: "photo")
+                    }
+                    Button {
+                        showingFileImporter = true
+                    } label: {
+                        Label("Choose File", systemImage: "folder")
+                    }
+                    if composer.source != .testPattern {
+                        Button {
+                            composer.useTestPattern()
+                        } label: {
+                            Label("Use Test Pattern", systemImage: "squareshape.split.2x2")
+                        }
+                    }
+                } header: {
+                    Text("Image")
+                } footer: {
+                    if let error = composer.errorMessage {
+                        Text(error).foregroundStyle(.red)
+                    } else if let notice = composer.notice {
+                        Text(notice)
+                    }
+                }
+
                 Section("Preview") {
-                    MonochromePreview(image: pattern)
+                    if composer.isLoading {
+                        ProgressView()
+                    } else {
+                        MonochromePreview(image: composer.preview)
+                    }
+                    if composer.source != .testPattern {
+                        Picker("Style", selection: $composer.mode) {
+                            ForEach(DitherMode.allCases, id: \.self) { Text($0.label) }
+                        }
+                    }
                 }
 
                 Section {
@@ -33,14 +73,38 @@ struct ContentView: View {
 
                 Section {
                     Button {
-                        Task { await printer.print(PrintRaster(pattern), intensity: UInt8(intensity)) }
+                        let raster = composer.raster
+                        Task { await printer.print(raster, intensity: UInt8(intensity)) }
                     } label: {
-                        Label("Print Test Pattern", systemImage: "printer")
+                        Label(composer.source == .testPattern ? "Print Test Pattern" : "Print",
+                              systemImage: "printer")
                     }
-                    .disabled(printer.isBusy)
+                    .disabled(printer.isBusy || composer.isLoading)
                 }
             }
             .navigationTitle("Pocket Printer")
+        }
+        .onChange(of: photoItem) { _, item in
+            guard let item else { return }
+            Task {
+                // Reads the photo's data only; nothing is written to the Photos library.
+                if let data = try? await item.loadTransferable(type: Data.self) {
+                    await composer.load(data)
+                } else {
+                    await composer.load(Data())
+                }
+                photoItem = nil
+            }
+        }
+        .fileImporter(isPresented: $showingFileImporter, allowedContentTypes: [.image]) { result in
+            guard case .success(let url) = result else { return }
+            let accessing = url.startAccessingSecurityScopedResource()
+            let data = try? Data(contentsOf: url)
+            if accessing { url.stopAccessingSecurityScopedResource() }
+            Task { await composer.load(data ?? Data()) }
+        }
+        .onChange(of: composer.mode) { _, mode in
+            savedMode = mode.rawValue
         }
     }
 

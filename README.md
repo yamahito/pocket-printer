@@ -9,12 +9,15 @@ A personal iPhone and Apple Vision Pro app for printing to an **MXW01 "cat" ther
 | Step | What | State |
 |---|---|---|
 | 1 | Connect and print a test pattern | ✅ Done. Printed on a real MXW01 |
-| 2 | Print an image: scale to 384 px, greyscale, dither (Floyd–Steinberg or threshold) | Not started |
+| 2 | Print an image: scale or centre to 384 px, greyscale, dither (Floyd–Steinberg or threshold) | Built, all automated tests pass. Waiting on a real print |
 | 3 | Share Extension that passes images to the app through an App Group | Not started |
 
 ## What it does
 
-- Shows the connection and job status, a preview of what will print, and a darkness setting.
+- Prints a photo (from the photo picker) or an image file (from Files). Both only read the image; nothing is saved to Photos.
+- Images wider than 384 pixels are scaled down to fit. Narrower ones keep their size and are centred. Anything over 1 metre long is cut off, with a message.
+- Two print styles: **Photo** (Floyd–Steinberg dithering) and **Text** (a sharp black-or-white threshold).
+- Shows the connection and job status, a preview that matches the print exactly, and a darkness setting.
 - Remembers the last printer and reconnects to it when you print.
 - Lets go of the printer after 10 seconds idle, or as soon as the app goes to the background, so another device can use it.
 - If the printer is busy with another device, retries up to 5 times and then says so.
