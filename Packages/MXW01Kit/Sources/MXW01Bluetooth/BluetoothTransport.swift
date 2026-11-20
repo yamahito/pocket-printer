@@ -1,1 +1,313 @@
+import CoreBluetooth
+import Foundation
 import MXW01Kit
+
+/// The real link to an MXW01 over Bluetooth LE.
+///
+/// All CoreBluetooth state lives on one serial queue. Each async method hops onto that queue and
+/// waits for the matching delegate callback (or a timeout).
+public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unchecked Sendable {
+    // CBUUID is immutable once created, so sharing these is safe.
+    nonisolated(unsafe) static let serviceUUIDs = [CBUUID(string: "AE30"), CBUUID(string: "AF30")]
+    nonisolated(unsafe) static let controlUUID = CBUUID(string: "AE01")
+    nonisolated(unsafe) static let notifyUUID = CBUUID(string: "AE02")
+    nonisolated(unsafe) static let dataUUID = CBUUID(string: "AE03")
+    static let advertisedName = "MXW01"
+
+    public struct Timeouts: Sendable {
+        public var powerOn: TimeInterval = 5
+        public var scan: TimeInterval = 10
+        public var connect: TimeInterval = 8
+        public var setup: TimeInterval = 5
+        public init() {}
+    }
+
+    private enum Step { case powerOn, scan, connect, services, characteristics, notifications }
+
+    private let queue = DispatchQueue(label: "PocketPrinter.Bluetooth")
+    private let timeouts: Timeouts
+
+    // Everything below is only touched on `queue`.
+    private var central: CBCentralManager?
+    private var peripheral: CBPeripheral?
+    private var control: CBCharacteristic?
+    private var notify: CBCharacteristic?
+    private var data: CBCharacteristic?
+    private var handler: (@Sendable (TransportEvent) -> Void)?
+    private var disconnectRequested = false
+
+    private var pendingStep: Step?
+    private var pendingContinuation: CheckedContinuation<Void, Error>?
+    private var pendingToken = 0
+
+    private var queuedWrites: [(Data, CBCharacteristic, CheckedContinuation<Void, Error>)] = []
+    private var responseWaiters: [CheckedContinuation<Void, Error>] = []
+
+    public init(timeouts: Timeouts = Timeouts()) {
+        self.timeouts = timeouts
+        super.init()
+    }
+
+    // MARK: PrinterTransport
+
+    public func setEventHandler(_ handler: @escaping @Sendable (TransportEvent) -> Void) async {
+        await withCheckedContinuation { continuation in
+            queue.async {
+                self.handler = handler
+                continuation.resume()
+            }
+        }
+    }
+
+    public func connect(to printer: PrinterID?) async throws(ConnectionError) -> PrinterID {
+        do {
+            try await run(.powerOn, timeout: timeouts.powerOn, timeoutError: ConnectionError.bluetoothOff) {
+                if self.central == nil {
+                    // Creating the manager triggers the Bluetooth permission prompt on first use.
+                    self.central = CBCentralManager(delegate: self, queue: self.queue)
+                } else {
+                    self.evaluate(self.central!.state)
+                }
+            }
+
+            let foundKnownPrinter = await onQueue { () -> Bool in
+                guard let printer, let uuid = UUID(uuidString: printer.rawValue),
+                      let known = self.central?.retrievePeripherals(withIdentifiers: [uuid]).first else { return false }
+                self.peripheral = known
+                return true
+            }
+            if !foundKnownPrinter {
+                do {
+                    try await run(.scan, timeout: timeouts.scan, timeoutError: ConnectionError.printerNotFound) {
+                        self.central?.scanForPeripherals(withServices: nil)
+                    }
+                } catch {
+                    await onQueue { self.central?.stopScan() }
+                    throw error
+                }
+            }
+
+            do {
+                try await run(.connect, timeout: timeouts.connect, timeoutError: ConnectionError.printerUnavailable) {
+                    self.disconnectRequested = false
+                    self.peripheral?.delegate = self
+                    self.central?.connect(self.peripheral!)
+                }
+            } catch {
+                await onQueue { self.cancelConnection() }
+                throw error
+            }
+
+            do {
+                try await run(.services, timeout: timeouts.setup, timeoutError: ConnectionError.notAnMXW01) {
+                    self.peripheral?.discoverServices(Self.serviceUUIDs)
+                }
+                try await run(.characteristics, timeout: timeouts.setup, timeoutError: ConnectionError.notAnMXW01) {
+                    guard let service = self.peripheral?.services?.first(where: { Self.serviceUUIDs.contains($0.uuid) }) else {
+                        self.finish(.services, ConnectionError.notAnMXW01)
+                        return
+                    }
+                    self.peripheral?.discoverCharacteristics([Self.controlUUID, Self.notifyUUID, Self.dataUUID], for: service)
+                }
+                try await run(.notifications, timeout: timeouts.setup, timeoutError: ConnectionError.notAnMXW01) {
+                    self.peripheral?.setNotifyValue(true, for: self.notify!)
+                }
+            } catch {
+                await onQueue { self.cancelConnection() }
+                throw error
+            }
+
+            return await onQueue { PrinterID(self.peripheral!.identifier.uuidString) }
+        } catch let error as ConnectionError {
+            throw error
+        } catch {
+            throw .printerUnavailable
+        }
+    }
+
+    public func writeCommand(_ bytes: [UInt8]) async throws(TransportError) {
+        try await write(bytes) { $0.control }
+    }
+
+    public func writeData(_ bytes: [UInt8]) async throws(TransportError) {
+        try await write(bytes) { $0.data }
+    }
+
+    public func disconnect() async {
+        await onQueue { self.cancelConnection() }
+    }
+
+    // MARK: Helpers (queue)
+
+    private func onQueue<T: Sendable>(_ work: @escaping @Sendable () -> T) async -> T {
+        await withCheckedContinuation { continuation in
+            queue.async { continuation.resume(returning: work()) }
+        }
+    }
+
+    /// Starts a step on the queue and waits until its delegate callback calls `finish`, or the timeout passes.
+    private func run(_ step: Step, timeout: TimeInterval, timeoutError: Error, start: @escaping @Sendable () -> Void) async throws {
+        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+            queue.async {
+                self.pendingToken += 1
+                let token = self.pendingToken
+                self.pendingStep = step
+                self.pendingContinuation = continuation
+                self.queue.asyncAfter(deadline: .now() + timeout) {
+                    if self.pendingToken == token { self.finish(step, timeoutError) }
+                }
+                start()
+            }
+        }
+    }
+
+    private func finish(_ step: Step, _ error: Error? = nil) {
+        guard pendingStep == step, let continuation = pendingContinuation else { return }
+        pendingStep = nil
+        pendingContinuation = nil
+        pendingToken += 1
+        if let error { continuation.resume(throwing: error) } else { continuation.resume() }
+    }
+
+    private func failPendingStep(_ error: Error) {
+        if let step = pendingStep { finish(step, error) }
+    }
+
+    private func cancelConnection() {
+        disconnectRequested = true
+        if let peripheral, peripheral.state != .disconnected {
+            central?.cancelPeripheralConnection(peripheral)
+        }
+        resetLink()
+    }
+
+    private func resetLink() {
+        control = nil
+        notify = nil
+        data = nil
+        let writes = queuedWrites
+        let responses = responseWaiters
+        queuedWrites = []
+        responseWaiters = []
+        writes.forEach { $0.2.resume(throwing: TransportError.disconnected) }
+        responses.forEach { $0.resume(throwing: TransportError.disconnected) }
+    }
+
+    private func write(_ bytes: [UInt8], to characteristic: @escaping @Sendable (BluetoothPrinterTransport) -> CBCharacteristic?) async throws(TransportError) {
+        do {
+            try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
+                queue.async {
+                    guard let peripheral = self.peripheral, peripheral.state == .connected,
+                          let target = characteristic(self) else {
+                        continuation.resume(throwing: TransportError.disconnected)
+                        return
+                    }
+                    let value = Data(bytes)
+                    if target.properties.contains(.writeWithoutResponse) {
+                        // Flow control: only write when CoreBluetooth has room, otherwise queue until it does.
+                        if self.queuedWrites.isEmpty && peripheral.canSendWriteWithoutResponse {
+                            peripheral.writeValue(value, for: target, type: .withoutResponse)
+                            continuation.resume()
+                        } else {
+                            self.queuedWrites.append((value, target, continuation))
+                        }
+                    } else {
+                        self.responseWaiters.append(continuation)
+                        peripheral.writeValue(value, for: target, type: .withResponse)
+                    }
+                }
+            }
+        } catch {
+            throw .disconnected
+        }
+    }
+
+    private func evaluate(_ state: CBManagerState) {
+        switch state {
+        case .poweredOn: finish(.powerOn)
+        case .poweredOff: finish(.powerOn, ConnectionError.bluetoothOff)
+        case .unauthorized: finish(.powerOn, ConnectionError.bluetoothUnauthorized)
+        case .unsupported: finish(.powerOn, ConnectionError.bluetoothUnsupported)
+        default: break // .unknown / .resetting: wait for the next update
+        }
+    }
+}
+
+// MARK: - CBCentralManagerDelegate
+
+extension BluetoothPrinterTransport: CBCentralManagerDelegate {
+    public func centralManagerDidUpdateState(_ central: CBCentralManager) {
+        evaluate(central.state)
+        if central.state != .poweredOn, peripheral?.state != .connected, control != nil {
+            resetLink()
+            handler?(.disconnected)
+        }
+    }
+
+    public func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
+                               advertisementData: [String: Any], rssi RSSI: NSNumber) {
+        let advertisedServices = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []
+        let name = peripheral.name ?? advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? ""
+        guard name.contains(Self.advertisedName) || advertisedServices.contains(where: Self.serviceUUIDs.contains) else { return }
+        central.stopScan()
+        self.peripheral = peripheral
+        finish(.scan)
+    }
+
+    public func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        finish(.connect)
+    }
+
+    public func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        finish(.connect, ConnectionError.printerUnavailable)
+    }
+
+    public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        let wasRequested = disconnectRequested
+        failPendingStep(ConnectionError.printerUnavailable)
+        resetLink()
+        if !wasRequested { handler?(.disconnected) }
+    }
+}
+
+// MARK: - CBPeripheralDelegate
+
+extension BluetoothPrinterTransport: CBPeripheralDelegate {
+    public func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        let found = peripheral.services?.contains { Self.serviceUUIDs.contains($0.uuid) } ?? false
+        finish(.services, found && error == nil ? nil : ConnectionError.notAnMXW01)
+    }
+
+    public func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        let characteristics = service.characteristics ?? []
+        control = characteristics.first { $0.uuid == Self.controlUUID }
+        notify = characteristics.first { $0.uuid == Self.notifyUUID }
+        data = characteristics.first { $0.uuid == Self.dataUUID }
+        let complete = control != nil && notify != nil && data != nil
+        finish(.characteristics, complete && error == nil ? nil : ConnectionError.notAnMXW01)
+    }
+
+    public func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        guard characteristic.uuid == Self.notifyUUID else { return }
+        finish(.notifications, characteristic.isNotifying && error == nil ? nil : ConnectionError.notAnMXW01)
+    }
+
+    public func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard characteristic.uuid == Self.notifyUUID, let value = characteristic.value else { return }
+        handler?(.notification(Array(value)))
+    }
+
+    public func peripheralIsReady(toSendWriteWithoutResponse peripheral: CBPeripheral) {
+        while !queuedWrites.isEmpty && peripheral.canSendWriteWithoutResponse {
+            let (value, target, continuation) = queuedWrites.removeFirst()
+            peripheral.writeValue(value, for: target, type: .withoutResponse)
+            continuation.resume()
+        }
+    }
+
+    public func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard !responseWaiters.isEmpty else { return }
+        let continuation = responseWaiters.removeFirst()
+        if error != nil { continuation.resume(throwing: TransportError.disconnected) } else { continuation.resume() }
+    }
+}

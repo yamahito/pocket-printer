@@ -1,0 +1,23 @@
+import MXW01Bluetooth
+import MXW01Kit
+import SwiftUI
+
+@main
+struct PocketPrinterApp: App {
+    @State private var printer = PrinterController(
+        transport: BluetoothPrinterTransport(),
+        memory: UserDefaultsPrinterMemory())
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some Scene {
+        WindowGroup {
+            ContentView(printer: printer)
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // Free the printer for other devices as soon as we're not in front.
+            if phase == .background {
+                Task { await printer.enteredBackground() }
+            }
+        }
+    }
+}
