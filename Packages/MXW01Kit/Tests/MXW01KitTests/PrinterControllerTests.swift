@@ -109,4 +109,15 @@ struct PrinterControllerTests {
         #expect(controller.job == .finished(.completed))
         #expect(await printer.connectRequests.count == 2)
     }
+
+    @Test("Given the device found isn't an MXW01, when I print, then the app says so without retrying")
+    func notAnMXW01() async {
+        await printer.update { $0.connectResults = [.failure(.notAnMXW01)] }
+        let controller = makeController()
+        await controller.print(raster, intensity: 0x5D)
+        #expect(controller.job == .failed(.connection(.notAnMXW01)))
+        #expect(PrintError.connection(.notAnMXW01).message
+                == "Connected, but the device doesn't look like an MXW01 printer.")
+        #expect(await printer.connectRequests.count == 1)
+    }
 }

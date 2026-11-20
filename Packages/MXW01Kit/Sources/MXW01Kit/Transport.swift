@@ -12,6 +12,8 @@ public enum ConnectionError: Error, Equatable, Sendable {
     case printerNotFound
     /// A known printer did not accept the connection: switched off, or connected to another device.
     case printerUnavailable
+    /// Connected, but the expected services or characteristics are missing.
+    case notAnMXW01
 }
 
 public enum TransportError: Error, Equatable, Sendable {
