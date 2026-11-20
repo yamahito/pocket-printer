@@ -1,6 +1,13 @@
 import CoreBluetooth
 import Foundation
 import MXW01Kit
+import os
+
+private let log = Logger(subsystem: "PocketPrinter", category: "Bluetooth")
+
+private extension Collection<UInt8> {
+    var hex: String { map { String(format: "%02X", $0) }.joined(separator: " ") }
+}
 
 /// The real link to an MXW01 over Bluetooth LE.
 ///
@@ -126,6 +133,7 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
     }
 
     public func writeCommand(_ bytes: [UInt8]) async throws(TransportError) {
+        log.notice("→ AE01 \(bytes.hex, privacy: .public)")
         try await write(bytes) { $0.control }
     }
 
@@ -255,6 +263,7 @@ extension BluetoothPrinterTransport: CBCentralManagerDelegate {
     }
 
     public func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        log.notice("Connected to \(peripheral.name ?? "unnamed", privacy: .public); max write \(peripheral.maximumWriteValueLength(for: .withoutResponse))")
         finish(.connect)
     }
 
@@ -294,6 +303,7 @@ extension BluetoothPrinterTransport: CBPeripheralDelegate {
 
     public func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         guard characteristic.uuid == Self.notifyUUID, let value = characteristic.value else { return }
+        log.notice("← AE02 (\(value.count) bytes) \(Array(value).hex, privacy: .public)")
         handler?(.notification(Array(value)))
     }
 
