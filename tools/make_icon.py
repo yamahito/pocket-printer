@@ -117,19 +117,36 @@ def down(img):
     return img.resize((SIZE, SIZE), Image.LANCZOS)
 
 
+# The artwork is drawn around this point; zoom() scales it up about here
+# and moves it to the centre of the icon.
+ART_CENTRE = (512, 479)
+IPHONE_ZOOM = 1.25      # fills the rounded square
+VISION_ZOOM = 1.12      # keeps the body's corners inside Vision Pro's round mask
+
+
+def zoom(layer, k):
+    big = layer.resize((round(W * k), round(W * k)), Image.LANCZOS)
+    out = Image.new("RGBA", (W, W), (0, 0, 0, 0))
+    ox = round(SIZE / 2 * SS - ART_CENTRE[0] * SS * k)
+    oy = round(SIZE / 2 * SS - ART_CENTRE[1] * SS * k)
+    out.paste(big, (ox, oy), big)
+    return out
+
+
 def main():
     back = down(background())
-    middle = down(paper_layer())
-    front = down(printer_layer())
+    paper, printer = paper_layer(), printer_layer()
 
     flat = back.convert("RGBA")
-    flat = Image.alpha_composite(flat, middle)
-    flat = Image.alpha_composite(flat, front)
+    flat = Image.alpha_composite(flat, down(zoom(paper, IPHONE_ZOOM)))
+    flat = Image.alpha_composite(flat, down(zoom(printer, IPHONE_ZOOM)))
 
     iconset = ASSETS / "AppIcon.appiconset"
     iconset.mkdir(parents=True, exist_ok=True)
     flat.convert("RGB").save(iconset / "AppIcon.png")
 
+    middle = down(zoom(paper, VISION_ZOOM))
+    front = down(zoom(printer, VISION_ZOOM))
     stack = ASSETS / "AppIcon-visionOS.solidimagestack"
     for name, layer in (("Back", back), ("Middle", middle), ("Front", front)):
         folder = stack / f"{name}.solidimagestacklayer" / "Content.imageset"
