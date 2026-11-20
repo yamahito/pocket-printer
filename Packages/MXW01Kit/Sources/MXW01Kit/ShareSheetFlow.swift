@@ -19,6 +19,12 @@ public final class ShareSheetFlow {
         self.settings = settings
         self.closeDelay = closeDelay
         composer = PrintComposer(mode: settings.ditherMode)
+        intensity = settings.intensity
+    }
+
+    /// Darkness for this and later prints, in the app too.
+    public var intensity: UInt8 {
+        didSet { settings.intensity = intensity }
     }
 
     public var mode: DitherMode {
@@ -37,7 +43,7 @@ public final class ShareSheetFlow {
     }
 
     public func print() async {
-        await printer.print(composer.raster, intensity: settings.intensity)
+        await printer.print(composer.raster, intensity: intensity)
         guard case .finished = printer.job else { return }
         try? await Task.sleep(for: closeDelay)
         shouldClose = true
