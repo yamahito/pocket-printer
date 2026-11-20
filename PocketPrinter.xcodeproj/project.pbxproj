@@ -24,6 +24,13 @@
 			remoteGlobalIDString = A20000000000000000000701;
 			remoteInfo = ShareExtension;
 		};
+		A30000000000000000000901 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000801 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A10000000000000000000701;
+			remoteInfo = PocketPrinter;
+		};
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -44,6 +51,7 @@
 		A10000000000000000000201 /* PocketPrinter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PocketPrinter.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000202 /* MXW01Kit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = MXW01Kit; path = Packages/MXW01Kit; sourceTree = "<group>"; };
 		A20000000000000000000201 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A30000000000000000000201 /* PocketPrinterUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = PocketPrinterUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -55,6 +63,11 @@
 		A20000000000000000000401 /* ShareExtension */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = ShareExtension;
+			sourceTree = "<group>";
+		};
+		A30000000000000000000401 /* PocketPrinterUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = PocketPrinterUITests;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -80,6 +93,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A30000000000000000000501 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -88,6 +108,7 @@
 			children = (
 				A10000000000000000000401 /* PocketPrinter */,
 				A20000000000000000000401 /* ShareExtension */,
+				A30000000000000000000401 /* PocketPrinterUITests */,
 				A10000000000000000000202 /* MXW01Kit */,
 				A10000000000000000000602 /* Products */,
 			);
@@ -98,6 +119,7 @@
 			children = (
 				A10000000000000000000201 /* PocketPrinter.app */,
 				A20000000000000000000201 /* ShareExtension.appex */,
+				A30000000000000000000201 /* PocketPrinterUITests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -157,6 +179,27 @@
 			productReference = A20000000000000000000201 /* ShareExtension.appex */;
 			productType = "com.apple.product-type.app-extension";
 		};
+		A30000000000000000000701 /* PocketPrinterUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A30000000000000000000903 /* Build configuration list for PBXNativeTarget "PocketPrinterUITests" */;
+			buildPhases = (
+				A30000000000000000000702 /* Sources */,
+				A30000000000000000000501 /* Frameworks */,
+				A30000000000000000000703 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				A30000000000000000000902 /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				A30000000000000000000401 /* PocketPrinterUITests */,
+			);
+			name = PocketPrinterUITests;
+			productName = PocketPrinterUITests;
+			productReference = A30000000000000000000201 /* PocketPrinterUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -172,6 +215,10 @@
 					};
 					A20000000000000000000701 = {
 						CreatedOnToolsVersion = 26.0;
+					};
+					A30000000000000000000701 = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = A10000000000000000000701;
 					};
 				};
 			};
@@ -194,6 +241,7 @@
 			targets = (
 				A10000000000000000000701 /* PocketPrinter */,
 				A20000000000000000000701 /* ShareExtension */,
+				A30000000000000000000701 /* PocketPrinterUITests */,
 			);
 		};
 /* End PBXProject section */
@@ -207,6 +255,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		A20000000000000000000703 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A30000000000000000000703 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -230,6 +285,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A30000000000000000000702 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -237,6 +299,11 @@
 			isa = PBXTargetDependency;
 			target = A20000000000000000000701 /* ShareExtension */;
 			targetProxy = A20000000000000000000901 /* PBXContainerItemProxy */;
+		};
+		A30000000000000000000902 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A10000000000000000000701 /* PocketPrinter */;
+			targetProxy = A30000000000000000000901 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -399,6 +466,42 @@
 			};
 			name = Release;
 		};
+		A30000000000000000000921 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = BURGC3PVY5;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yamahito.PocketPrinterUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = PocketPrinter;
+			};
+			name = Debug;
+		};
+		A30000000000000000000922 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = BURGC3PVY5;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yamahito.PocketPrinterUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = PocketPrinter;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -425,6 +528,15 @@
 			buildConfigurations = (
 				A20000000000000000000921 /* Debug */,
 				A20000000000000000000922 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		A30000000000000000000903 /* Build configuration list for PBXNativeTarget "PocketPrinterUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A30000000000000000000921 /* Debug */,
+				A30000000000000000000922 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
