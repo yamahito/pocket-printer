@@ -9,7 +9,7 @@ A personal iPhone and Apple Vision Pro app for printing to an **MXW01 "cat" ther
 | Step | What | State |
 |---|---|---|
 | 1 | Connect and print a test pattern | ✅ Done. Printed on a real MXW01 |
-| 2 | Print an image: scale or centre to 384 px, greyscale, dither (Floyd–Steinberg or threshold) | Built, all automated tests pass. Waiting on a real print |
+| 2 | Print an image: scale or centre to 384 px, greyscale, dither (Floyd–Steinberg or threshold) | ✅ Done. A photo and a text sheet printed well |
 | 3 | Share Extension that passes images to the app through an App Group | Not started |
 
 ## What it does
@@ -20,7 +20,7 @@ A personal iPhone and Apple Vision Pro app for printing to an **MXW01 "cat" ther
 - Shows the connection and job status, a preview that matches the print exactly, and a darkness setting.
 - Remembers the last printer and reconnects to it when you print.
 - Lets go of the printer after 10 seconds idle, or as soon as the app goes to the background, so another device can use it.
-- If the printer is busy with another device, retries up to 5 times and then says so.
+- If the printer is off or busy with another device, asks you to switch it on and keeps trying for about 45 seconds. Printing starts by itself once it's found, and you can cancel. If it can't be reached, offers Try Again.
 - Reports out of paper, overheating, low battery, Bluetooth off, and dropped connections in plain words.
 
 ## Project layout

@@ -84,6 +84,19 @@ struct ContentView: View {
             }
             .navigationTitle("Pocket Printer")
         }
+        .alert(printer.prompt?.title ?? "", isPresented: promptIsShowing, presenting: printer.prompt) { prompt in
+            switch prompt {
+            case .switchOn:
+                Button("Cancel", role: .cancel) {}
+            case .unreachable:
+                Button("Try Again") { Task { await printer.retry() } }
+                Button("Cancel", role: .cancel) {}
+            case .bluetooth:
+                Button("OK", role: .cancel) {}
+            }
+        } message: { prompt in
+            Text(prompt.message)
+        }
         .onChange(of: photoItem) { _, item in
             guard let item else { return }
             Task {
@@ -106,6 +119,21 @@ struct ContentView: View {
         .onChange(of: composer.mode) { _, mode in
             savedMode = mode.rawValue
         }
+    }
+
+    /// Any button closes the dialogue: Cancel during the switch-on prompt stops trying;
+    /// otherwise it just clears the failure. Try Again then starts the job again.
+    private var promptIsShowing: Binding<Bool> {
+        Binding(
+            get: { printer.prompt != nil },
+            set: { showing in
+                guard !showing else { return }
+                if printer.prompt == .switchOn {
+                    printer.cancelConnecting()
+                } else {
+                    printer.dismissPrompt()
+                }
+            })
     }
 
     private var intensityBinding: Binding<Double> {
@@ -153,11 +181,33 @@ extension PrinterController.Connection {
     }
 }
 
+extension PrinterController.Prompt {
+    var title: String {
+        switch self {
+        case .switchOn: "Switch on your printer"
+        case .unreachable: "Couldn't reach the printer"
+        case .bluetooth(.bluetoothOff): "Bluetooth is off"
+        case .bluetooth: "Bluetooth isn't available"
+        }
+    }
+
+    var message: String {
+        switch self {
+        case .switchOn:
+            "Pocket Printer can't find your MXW01. Switch it on, or disconnect it from your other device. Printing will start as soon as it's found."
+        case .unreachable:
+            "Check the printer is switched on, charged, nearby, and not connected to another device."
+        case .bluetooth(let error):
+            PrintError.connection(error).message
+        }
+    }
+}
+
 extension PrinterController.Job {
     var label: String {
         switch self {
         case .idle: "Ready to print."
-        case .waitingForPrinter(let attempt, let total): "Printer busy or not responding. Retrying (\(attempt) of \(total))…"
+        case .waitingForPrinter(let attempt, let total): "Looking for the printer (attempt \(attempt + 1) of \(total))…"
         case .printing: "Printing…"
         case .finished(.completed): "Printed."
         case .finished(.completedWithoutConfirmation): "Sent, but the printer didn't confirm it finished."
