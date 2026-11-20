@@ -22,6 +22,7 @@ actor FakePrinter: PrinterTransport {
     // Recordings
     private(set) var writes: [Write] = []
     private(set) var connectRequests: [PrinterID?] = []
+    private(set) var connectTimeouts: [Duration] = []
     private(set) var disconnectCount = 0
     private(set) var isConnected = false
 
@@ -50,8 +51,9 @@ actor FakePrinter: PrinterTransport {
         self.handler = handler
     }
 
-    func connect(to printer: PrinterID?) async throws(ConnectionError) -> PrinterID {
+    func connect(to printer: PrinterID?, timeout: Duration) async throws(ConnectionError) -> PrinterID {
         connectRequests.append(printer)
+        connectTimeouts.append(timeout)
         let result = behaviour.connectResults.isEmpty
             ? .success(printer ?? PrinterID("fake-printer"))
             : behaviour.connectResults.removeFirst()

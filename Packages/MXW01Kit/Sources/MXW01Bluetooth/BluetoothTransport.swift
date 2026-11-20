@@ -23,8 +23,6 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
 
     public struct Timeouts: Sendable {
         public var powerOn: TimeInterval = 5
-        public var scan: TimeInterval = 10
-        public var connect: TimeInterval = 8
         public var setup: TimeInterval = 5
         public init() {}
     }
@@ -66,7 +64,8 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
         }
     }
 
-    public func connect(to printer: PrinterID?) async throws(ConnectionError) -> PrinterID {
+    public func connect(to printer: PrinterID?, timeout: Duration) async throws(ConnectionError) -> PrinterID {
+        let seconds = Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18
         do {
             try await run(.powerOn, timeout: timeouts.powerOn, timeoutError: ConnectionError.bluetoothOff) {
                 if self.central == nil {
@@ -85,7 +84,7 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
             }
             if !foundKnownPrinter {
                 do {
-                    try await run(.scan, timeout: timeouts.scan, timeoutError: ConnectionError.printerNotFound) {
+                    try await run(.scan, timeout: seconds, timeoutError: ConnectionError.printerNotFound) {
                         self.central?.scanForPeripherals(withServices: nil)
                     }
                 } catch {
@@ -95,7 +94,7 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
             }
 
             do {
-                try await run(.connect, timeout: timeouts.connect, timeoutError: ConnectionError.printerUnavailable) {
+                try await run(.connect, timeout: seconds, timeoutError: ConnectionError.printerUnavailable) {
                     self.disconnectRequested = false
                     self.peripheral?.delegate = self
                     self.central?.connect(self.peripheral!)
@@ -191,6 +190,8 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
 
     private func cancelConnection() {
         disconnectRequested = true
+        central?.stopScan()
+        failPendingStep(ConnectionError.printerUnavailable)
         if let peripheral, peripheral.state != .disconnected {
             central?.cancelPeripheralConnection(peripheral)
         }

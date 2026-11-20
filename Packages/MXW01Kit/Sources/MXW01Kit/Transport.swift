@@ -29,8 +29,9 @@ public enum TransportEvent: Equatable, Sendable {
 public protocol PrinterTransport: AnyObject, Sendable {
     /// Receives notifications from AE02 and unexpected disconnections.
     func setEventHandler(_ handler: @escaping @Sendable (TransportEvent) -> Void) async
-    /// Connects to `printer`, or to the first MXW01 found if `nil`. Returns the printer connected to.
-    func connect(to printer: PrinterID?) async throws(ConnectionError) -> PrinterID
+    /// Connects to `printer`, or to the first MXW01 found if `nil`, giving up after `timeout`.
+    /// Returns the printer connected to.
+    func connect(to printer: PrinterID?, timeout: Duration) async throws(ConnectionError) -> PrinterID
     /// Writes to the control characteristic (AE01).
     func writeCommand(_ bytes: [UInt8]) async throws(TransportError)
     /// Writes to the data characteristic (AE03).

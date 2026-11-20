@@ -9,7 +9,7 @@ struct PrintJobTests {
     func run(intensity: UInt8 = 0x5D) async throws -> PrintOutcome {
         let inbox = NotificationInbox()
         await printer.setEventHandler(inbox.handle)
-        _ = try await printer.connect(to: nil)
+        _ = try await printer.connect(to: nil, timeout: .seconds(1))
         return try await PrintJob(raster: raster, intensity: intensity, timings: .fast)
             .run(on: printer, inbox: inbox)
     }
