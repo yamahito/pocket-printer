@@ -9,6 +9,12 @@ public struct MonochromeImage: Equatable, Sendable {
         pixels = Array(repeating: false, count: Self.width * height)
     }
 
+    init(height: Int, pixels: [Bool]) {
+        precondition(pixels.count == Self.width * height)
+        self.height = height
+        self.pixels = pixels
+    }
+
     public subscript(x: Int, y: Int) -> Bool {
         get { pixels[y * Self.width + x] }
         set { pixels[y * Self.width + x] = newValue }
