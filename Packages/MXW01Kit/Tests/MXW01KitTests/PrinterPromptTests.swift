@@ -7,6 +7,12 @@ struct PrinterPromptTests {
     let printer = FakePrinter()
     let raster = PrintRaster(TestPattern.make())
 
+    /// Waits until `condition` holds, rather than guessing how long things take.
+    func waitUntil(_ condition: () -> Bool) async throws {
+        for _ in 0..<500 where !condition() { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(condition())
+    }
+
     func makeController(retryDelay: Duration = .milliseconds(5)) -> PrinterController {
         PrinterController(
             transport: printer, memory: InMemoryPrinterMemory(), timings: .fast,
@@ -17,10 +23,9 @@ struct PrinterPromptTests {
     @Test("Given the printer can't be reached on the first attempt, when I print, then the app asks me to switch it on and keeps trying")
     func asksToSwitchOnWhileRetrying() async throws {
         await printer.update { $0.connectResults = [.failure(.printerUnavailable)] }
-        let controller = makeController(retryDelay: .milliseconds(300))
+        let controller = makeController(retryDelay: .milliseconds(500))
         let job = Task { await controller.print(raster, intensity: 0x5D) }
-        try await Task.sleep(for: .milliseconds(100))
-        #expect(controller.prompt == .switchOn)
+        try await waitUntil { controller.prompt == .switchOn }
         await job.value
         #expect(await printer.connectRequests.count == 2)
     }
@@ -46,9 +51,10 @@ struct PrinterPromptTests {
     @Test("Given the switch-on prompt is showing, when I tap Cancel, then the app stops trying and nothing prints")
     func cancelStopsTrying() async throws {
         await printer.update { $0.connectResults = Array(repeating: .failure(.printerUnavailable), count: 3) }
-        let controller = makeController(retryDelay: .milliseconds(300))
+        // A long pause between attempts, so Cancel always lands while the app is waiting to retry.
+        let controller = makeController(retryDelay: .seconds(30))
         let job = Task { await controller.print(raster, intensity: 0x5D) }
-        try await Task.sleep(for: .milliseconds(100))
+        try await waitUntil { controller.prompt == .switchOn }
         controller.cancelConnecting()
         #expect(controller.prompt == nil)
         await job.value
