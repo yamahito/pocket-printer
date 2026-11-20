@@ -9,9 +9,11 @@
 /* Begin PBXBuildFile section */
 		A10000000000000000000101 /* MXW01Kit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000301 /* MXW01Kit */; };
 		A10000000000000000000102 /* MXW01Bluetooth in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000302 /* MXW01Bluetooth */; };
+		A10000000000000000000103 /* PocketPrinterUI in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000303 /* PocketPrinterUI */; };
 		A20000000000000000000101 /* MXW01Kit in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000301 /* MXW01Kit */; };
 		A20000000000000000000102 /* MXW01Bluetooth in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000302 /* MXW01Bluetooth */; };
 		A20000000000000000000103 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A20000000000000000000201 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		A20000000000000000000104 /* PocketPrinterUI in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000303 /* PocketPrinterUI */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -64,6 +66,7 @@
 			files = (
 				A10000000000000000000101 /* MXW01Kit in Frameworks */,
 				A10000000000000000000102 /* MXW01Bluetooth in Frameworks */,
+				A10000000000000000000103 /* PocketPrinterUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -73,6 +76,7 @@
 			files = (
 				A20000000000000000000101 /* MXW01Kit in Frameworks */,
 				A20000000000000000000102 /* MXW01Bluetooth in Frameworks */,
+				A20000000000000000000104 /* PocketPrinterUI in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -122,6 +126,7 @@
 			packageProductDependencies = (
 				A10000000000000000000301 /* MXW01Kit */,
 				A10000000000000000000302 /* MXW01Bluetooth */,
+				A10000000000000000000303 /* PocketPrinterUI */,
 			);
 			productName = PocketPrinter;
 			productReference = A10000000000000000000201 /* PocketPrinter.app */;
@@ -146,6 +151,7 @@
 			packageProductDependencies = (
 				A20000000000000000000301 /* MXW01Kit */,
 				A20000000000000000000302 /* MXW01Bluetooth */,
+				A20000000000000000000303 /* PocketPrinterUI */,
 			);
 			productName = ShareExtension;
 			productReference = A20000000000000000000201 /* ShareExtension.appex */;
@@ -280,6 +286,7 @@
 		A10000000000000000000921 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = PocketPrinter.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = BURGC3PVY5;
@@ -308,6 +315,7 @@
 		A10000000000000000000922 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = PocketPrinter.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = BURGC3PVY5;
@@ -439,6 +447,10 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = MXW01Bluetooth;
 		};
+		A10000000000000000000303 /* PocketPrinterUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PocketPrinterUI;
+		};
 		A20000000000000000000301 /* MXW01Kit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = MXW01Kit;
@@ -446,6 +458,10 @@
 		A20000000000000000000302 /* MXW01Bluetooth */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = MXW01Bluetooth;
+		};
+		A20000000000000000000303 /* PocketPrinterUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PocketPrinterUI;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

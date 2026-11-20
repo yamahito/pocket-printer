@@ -6,7 +6,7 @@ import SwiftUI
 struct PocketPrinterApp: App {
     @State private var printer = PrinterController(
         transport: BluetoothPrinterTransport(),
-        memory: UserDefaultsPrinterMemory())
+        memory: SharedSettings.appGroupSettings())
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
