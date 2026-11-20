@@ -4,14 +4,14 @@ import Testing
 @Suite("Printer notifications")
 struct NotificationTests {
 
-    /// Builds an A1 status notification with the given payload bytes set.
+    /// Builds an A1 status notification in the 10-byte layout the real MXW01 sends.
     static func statusPacket(flag: UInt8 = 0, errorCode: UInt8 = 0, state: UInt8 = 0, battery: UInt8 = 80) -> [UInt8] {
-        var payload = [UInt8](repeating: 0, count: 14)
-        payload[6] = state
-        payload[9] = battery
-        payload[12] = flag
-        payload[13] = errorCode
-        return [0x22, 0x21, 0xA1, 0x03, UInt8(payload.count), 0x00] + payload + [0xFF]
+        var payload = [UInt8](repeating: 0, count: 10)
+        payload[0] = state
+        payload[3] = battery
+        payload[6] = flag
+        payload[7] = errorCode
+        return [0x22, 0x21, 0xA1, 0x03, UInt8(payload.count), 0x00] + payload + [0x00]
     }
 
     @Test("A notification is split into its command ID and payload")
@@ -62,7 +62,7 @@ struct NotificationTests {
         #expect(PrinterStatus(payload: note.payload) == .error(.unknown(0x42)))
     }
 
-    /// Recorded from a real MXW01 on 2026-11-20: a 10-byte payload, not the 14+ bytes PROTOCOL.md describes.
+    /// Recorded from a real MXW01 on 2026-11-20 with paper loaded.
     static let realShortStatus: [UInt8] = [
         0x22, 0x21, 0xA1, 0x03, 0x0A, 0x00,
         0x00, 0x00, 0x00, 0x56, 0x0D, 0x00, 0x00, 0x00, 0xB2, 0x00,
@@ -76,9 +76,27 @@ struct NotificationTests {
         #expect(note.payload == [0x00, 0x00, 0x00, 0x56, 0x0D, 0x00, 0x00, 0x00, 0xB2, 0x00])
     }
 
-    @Test("A status payload in a layout we don't know yet is kept as unrecognised, not treated as an error")
-    func statusUnrecognisedLayout() throws {
+    /// Recorded from the same printer with the paper roll removed.
+    static let realNoPaperStatus: [UInt8] = [
+        0x22, 0x21, 0xA1, 0x03, 0x0A, 0x00,
+        0x00, 0x00, 0x00, 0x56, 0x0F, 0x00, 0x01, 0x01, 0x3F, 0x0C,
+        0x00,
+    ]
+
+    @Test("Given the real printer's status reply with paper loaded, then it is ready with 86% battery")
+    func realStatusReady() throws {
         let note = try #require(PrinterNotification(bytes: Self.realShortStatus))
-        #expect(PrinterStatus(payload: note.payload) == .unrecognised(note.payload))
+        #expect(PrinterStatus(payload: note.payload) == .ready(battery: 86))
+    }
+
+    @Test("Given the real printer's status reply with the paper removed, then it is out of paper")
+    func realStatusNoPaper() throws {
+        let note = try #require(PrinterNotification(bytes: Self.realNoPaperStatus))
+        #expect(PrinterStatus(payload: note.payload) == .error(.outOfPaper))
+    }
+
+    @Test("A status payload too short to hold the error flag is kept as unrecognised, not treated as an error")
+    func statusUnrecognisedLayout() {
+        #expect(PrinterStatus(payload: [0, 0, 0]) == .unrecognised([0, 0, 0]))
     }
 }

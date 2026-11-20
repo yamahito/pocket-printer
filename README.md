@@ -8,7 +8,7 @@ A personal iPhone and Apple Vision Pro app for printing to an **MXW01 "cat" ther
 
 | Step | What | State |
 |---|---|---|
-| 1 | Connect and print a test pattern | Built, all automated tests pass. Waiting on a real print. |
+| 1 | Connect and print a test pattern | ✅ Done. Printed on a real MXW01 |
 | 2 | Print an image: scale to 384 px, greyscale, dither (Floyd–Steinberg or threshold) | Not started |
 | 3 | Share Extension that passes images to the app through an App Group | Not started |
 

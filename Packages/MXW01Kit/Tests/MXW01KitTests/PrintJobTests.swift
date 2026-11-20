@@ -88,4 +88,11 @@ struct PrintJobTests {
         #expect(chunks.allSatisfy { $0.count <= 20 })
         #expect(await printer.dataSent == raster.bytes)
     }
+
+    @Test("Given the real printer reports no paper, when I print, then no image data is sent and the error is out of paper")
+    func realNoPaper() async {
+        await printer.update { $0.statusReply = NotificationTests.realNoPaperStatus }
+        await #expect(throws: PrintError.printer(.outOfPaper)) { try await run() }
+        #expect(await printer.dataSent.isEmpty)
+    }
 }

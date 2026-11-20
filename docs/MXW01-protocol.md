@@ -9,7 +9,7 @@ What the app relies on, where each fact comes from, and how sure we are.
 The code wins wherever the two disagree.
 
 **Confidence:**
-- ✅ Confirmed by a print on the real printer.
+- ✅ Confirmed on the real printer.
 - 📗 Taken from the working reference code.
 - 📙 From PROTOCOL.md only.
 - ❓ Unknown.
@@ -68,17 +68,28 @@ Flush                22 21 AD 00 01 00 00 00 FF
 
 ## Status reply (`A1`)
 
-Positions count from the start of the payload. Add 6 for positions in the whole packet.
+✅ Recorded from a real MXW01 on 2026-11-20. The payload is **10 bytes**:
+
+```
+payload byte:   0  1  2  3  4  5  6  7  8  9
+paper in:      00 00 00 56 0D 00 00 00 B2 00
+paper out:     00 00 00 56 0F 00 01 01 3F 0C
+```
 
 | Payload byte | Meaning |
 |---|---|
-| 6 | State (0 = standby, 1 = printing) 📙 |
-| 9 | Battery level 📗 |
-| 10 | Temperature 📙 (not used) |
-| 12 | `0` = OK, otherwise an error 📗 |
-| 13 | Error code, present only when byte 12 is not zero: `1` or `9` = no paper, `4` = overheated, `8` = low battery 📙 |
+| 0 | State (0 = standby) 📙 |
+| 3 | Battery level, as a percentage (`56` = 86%) 📙. Not yet checked against another battery level |
+| 4 | Temperature 📙 (not used) |
+| 6 | `0` = OK, otherwise an error ✅ |
+| 7 | Error code: `1` = no paper ✅. From PROTOCOL.md: `9` = no paper, `4` = overheated, `8` = low battery 📙 |
+| 8–9 | Unknown. They change between replies ❓ |
 
-The reference code doesn't stop the job on a status error. This app does: it sends no image data if the printer reports a problem.
+PROTOCOL.md puts the flag at payload byte 12 and the error at 13. Those positions turn out to count from the start of the **whole packet**, which has a 6-byte header. The reference code reads payload byte 12, so on this firmware it never sees an error.
+
+The reply ends with `00`, not `FF`.
+
+If a reply is too short to hold the error flag, the app carries on printing, as the reference code does. If the printer reports a problem, the app sends no image data.
 
 ## Print sequence
 
@@ -86,7 +97,7 @@ The reference code doesn't stop the job on a status error. This app does: it sen
 2. Send `A2` (intensity), then wait 100 ms.
 3. Send `A1`, then wait up to 7 s for the status reply. Stop if the printer reports a problem.
 4. Send `A9` with the line count, then wait up to 7 s. Stop unless the reply is `00`.
-5. Send the image to `AE03`, one 48-byte row per write, 15 ms apart. The app also waits for CoreBluetooth's write-ready signal before each write.
+5. Send the image to `AE03` in writes of at most 48 bytes (one row), 15 ms apart, and smaller if the link needs it. ✅ The real printer allows only **20 bytes per write** (the Bluetooth LE minimum), so the app asks CoreBluetooth for the maximum and splits rows to fit. Before each write, it also waits for CoreBluetooth's write-ready signal.
 6. Send `AD`, then wait 100 ms.
 7. Wait for `AA`. The time allowed is 15 s plus one second per 15 lines. If `AA` never arrives, the job is reported as "sent, not confirmed" rather than failed.
 
@@ -96,7 +107,7 @@ The reference code doesn't stop the job on a status error. This app does: it sen
 - Black = `1`, white = `0`. 📗
 - **The leftmost pixel of each group of eight is bit 0 (the least significant bit).** 📗
 - Images shorter than 90 rows are padded with white to 4320 bytes. The line count sent in `A9` includes the padding. 📗
-- ❓ **Orientation:** by default the reference code rotates the image 180° before packing. The step 1 test pattern is sent *without* rotation, so the first real print will show which way the printer feeds.
+- ✅ **Orientation:** send the top row first, with no rotation, and the print comes out upright and not mirrored. The reference code rotates the image 180° by default; we don't.
 
 ## Busy and unavailable
 

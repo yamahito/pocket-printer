@@ -22,21 +22,23 @@ public enum PrinterProblem: Equatable, Sendable {
 }
 
 /// The decoded reply to a get-status (A1) command.
+///
+/// Payload layout, confirmed on a real MXW01 (PROTOCOL.md's positions count from the start of the
+/// packet, so each is 6 higher): 0 state, 3 battery %, 4 temperature, 6 error flag, 7 error code.
 public enum PrinterStatus: Equatable, Sendable {
     case ready(battery: UInt8)
     case error(PrinterProblem)
-    /// A reply in a layout we don't understand yet. Some MXW01 firmware sends a 10-byte payload.
+    /// A reply too short to hold the error flag.
     case unrecognised([UInt8])
 
     public init(payload: [UInt8]) {
-        guard payload.count >= 13 else { self = .unrecognised(payload); return }
-        guard payload[12] != 0 else { self = .ready(battery: payload[9]); return }
-        let code: UInt8 = payload.count >= 14 ? payload[13] : 0
-        switch code {
+        guard payload.count >= 8 else { self = .unrecognised(payload); return }
+        guard payload[6] != 0 else { self = .ready(battery: payload[3]); return }
+        switch payload[7] {
         case 1, 9: self = .error(.outOfPaper)
         case 4: self = .error(.overheated)
         case 8: self = .error(.lowBattery)
-        default: self = .error(.unknown(code))
+        case let code: self = .error(.unknown(code))
         }
     }
 }
