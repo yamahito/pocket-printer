@@ -1,0 +1,75 @@
+import Testing
+@testable import MXW01Kit
+
+@Suite("Printing a job")
+struct PrintJobTests {
+    let printer = FakePrinter()
+    let raster = PrintRaster(TestPattern.make())
+
+    func run(intensity: UInt8 = 0x5D) async throws -> PrintOutcome {
+        let inbox = NotificationInbox()
+        await printer.setEventHandler(inbox.handle)
+        _ = try await printer.connect(to: nil)
+        return try await PrintJob(raster: raster, intensity: intensity, timings: .fast)
+            .run(on: printer, inbox: inbox)
+    }
+
+    @Test("Given a connected printer that reports OK, when I print a test pattern, then it sends intensity, status, print request, the image and flush, in that order")
+    func happyPathSequence() async throws {
+        let outcome = try await run(intensity: 0x5D)
+
+        #expect(outcome == .completed)
+        #expect(await printer.writes.first == .command(Command.setIntensity(0x5D).bytes))
+        #expect(await printer.commandIDs == [0xA2, 0xA1, 0xA9, 0xAD])
+        #expect(await printer.dataSent == raster.bytes)
+        #expect(await printer.writes.last == .command(Command.flush.bytes))
+    }
+
+    @Test("The print request carries the padded line count")
+    func printRequestLineCount() async throws {
+        _ = try await run()
+        let writes = await printer.writes
+        #expect(writes.contains(.command(Command.printRequest(lineCount: UInt16(raster.lineCount)).bytes)))
+    }
+
+    @Test("Image data is sent one 48-byte row per write")
+    func chunking() async throws {
+        _ = try await run()
+        let chunks = await printer.dataWrites
+        #expect(chunks.count == raster.lineCount)
+        #expect(chunks.allSatisfy { $0.count == 48 })
+    }
+
+    @Test("Given the printer reports no paper, when I print, then no image data is sent and the error is out of paper")
+    func outOfPaper() async {
+        await printer.update { $0.statusReply = NotificationTests.statusPacket(flag: 1, errorCode: 1) }
+        await #expect(throws: PrintError.printer(.outOfPaper)) { try await run() }
+        #expect(await printer.dataSent.isEmpty)
+        #expect(await !printer.commandIDs.contains(0xA9))
+    }
+
+    @Test("Given the print request is refused, when I print, then printing stops with the refusal")
+    func printRequestRejected() async {
+        await printer.update { $0.printRequestReply = 0x01 }
+        await #expect(throws: PrintError.printRequestRejected(0x01)) { try await run() }
+        #expect(await printer.dataSent.isEmpty)
+    }
+
+    @Test("Given the printer never answers the status request, when I print, then it fails with no reply")
+    func noStatusReply() async {
+        await printer.update { $0.repliesToStatus = false }
+        await #expect(throws: PrintError.noReply(.getStatus)) { try await run() }
+    }
+
+    @Test("Given the printer disconnects while printing, then the job fails as disconnected")
+    func disconnectMidPrint() async {
+        await printer.update { $0.disconnectsAfterDataChunks = 10 }
+        await #expect(throws: PrintError.disconnected) { try await run() }
+    }
+
+    @Test("Given no print-complete notification arrives, then the job finishes unconfirmed rather than failing")
+    func missingCompletion() async throws {
+        await printer.update { $0.sendsPrintComplete = false }
+        #expect(try await run() == .completedWithoutConfirmation)
+    }
+}

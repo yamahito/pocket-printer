@@ -1,0 +1,100 @@
+@testable import MXW01Kit
+
+/// Stands in for a real MXW01 over Bluetooth. Replies the way the protocol notes describe,
+/// and records everything written to it.
+actor FakePrinter: PrinterTransport {
+    enum Write: Equatable {
+        case command([UInt8])
+        case data([UInt8])
+    }
+
+    struct Behaviour: Sendable {
+        var connectResults: [Result<PrinterID, ConnectionError>] = []
+        var statusReply: [UInt8] = NotificationTests.statusPacket()
+        var printRequestReply: UInt8 = 0x00
+        var repliesToStatus = true
+        var sendsPrintComplete = true
+        var disconnectsAfterDataChunks: Int?
+    }
+    private var behaviour = Behaviour()
+
+    // Recordings
+    private(set) var writes: [Write] = []
+    private(set) var connectRequests: [PrinterID?] = []
+    private(set) var disconnectCount = 0
+    private(set) var isConnected = false
+
+    private var handler: (@Sendable (TransportEvent) -> Void)?
+
+    func update(_ change: @Sendable (inout Behaviour) -> Void) { change(&behaviour) }
+
+    var commandIDs: [UInt8] {
+        writes.compactMap { if case .command(let bytes) = $0 { bytes[2] } else { nil } }
+    }
+
+    var dataSent: [UInt8] {
+        writes.flatMap { write -> [UInt8] in
+            if case .data(let bytes) = write { return bytes }
+            return []
+        }
+    }
+
+    var dataWrites: [[UInt8]] {
+        writes.compactMap { if case .data(let bytes) = $0 { bytes } else { nil } }
+    }
+
+    // MARK: PrinterTransport
+
+    func setEventHandler(_ handler: @escaping @Sendable (TransportEvent) -> Void) {
+        self.handler = handler
+    }
+
+    func connect(to printer: PrinterID?) async throws(ConnectionError) -> PrinterID {
+        connectRequests.append(printer)
+        let result = behaviour.connectResults.isEmpty
+            ? .success(printer ?? PrinterID("fake-printer"))
+            : behaviour.connectResults.removeFirst()
+        let id = try result.get()
+        isConnected = true
+        return id
+    }
+
+    func writeCommand(_ bytes: [UInt8]) throws(TransportError) {
+        guard isConnected else { throw .disconnected }
+        writes.append(.command(bytes))
+        switch bytes[2] {
+        case CommandID.getStatus.rawValue where behaviour.repliesToStatus:
+            notify(behaviour.statusReply)
+        case CommandID.printRequest.rawValue:
+            notify([0x22, 0x21, 0xA9, 0x00, 0x01, 0x00, behaviour.printRequestReply, 0xFF])
+        case CommandID.flush.rawValue where behaviour.sendsPrintComplete:
+            notify([0x22, 0x21, 0xAA, 0x00, 0x01, 0x00, 0x00, 0xFF])
+        default:
+            break
+        }
+    }
+
+    func writeData(_ bytes: [UInt8]) throws(TransportError) {
+        guard isConnected else { throw .disconnected }
+        writes.append(.data(bytes))
+        if let limit = behaviour.disconnectsAfterDataChunks, dataWrites.count >= limit {
+            isConnected = false
+            handler?(.disconnected)
+        }
+    }
+
+    func disconnect() {
+        if isConnected { disconnectCount += 1 }
+        isConnected = false
+    }
+
+    private func notify(_ bytes: [UInt8]) {
+        handler?(.notification(bytes))
+    }
+}
+
+/// Remembers the last printer in memory instead of UserDefaults.
+final class InMemoryPrinterMemory: PrinterMemory {
+    var lastPrinter: PrinterID?
+    init(_ printer: PrinterID? = nil) { lastPrinter = printer }
+}
