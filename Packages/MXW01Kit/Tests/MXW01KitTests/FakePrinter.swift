@@ -15,6 +15,7 @@ actor FakePrinter: PrinterTransport {
         var repliesToStatus = true
         var sendsPrintComplete = true
         var disconnectsAfterDataChunks: Int?
+        var maximumWriteLength = 512
     }
     private var behaviour = Behaviour()
 
@@ -82,6 +83,8 @@ actor FakePrinter: PrinterTransport {
             handler?(.disconnected)
         }
     }
+
+    func maximumWriteLength() -> Int { behaviour.maximumWriteLength }
 
     func disconnect() {
         if isConnected { disconnectCount += 1 }

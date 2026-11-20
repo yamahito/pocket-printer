@@ -35,6 +35,8 @@ public protocol PrinterTransport: AnyObject, Sendable {
     func writeCommand(_ bytes: [UInt8]) async throws(TransportError)
     /// Writes to the data characteristic (AE03).
     func writeData(_ bytes: [UInt8]) async throws(TransportError)
+    /// The most bytes one write can carry on the current connection.
+    func maximumWriteLength() async -> Int
     func disconnect() async
 }
 

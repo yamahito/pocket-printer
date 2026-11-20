@@ -72,4 +72,20 @@ struct PrintJobTests {
         await printer.update { $0.sendsPrintComplete = false }
         #expect(try await run() == .completedWithoutConfirmation)
     }
+
+    @Test("Given the printer replies with the short status layout seen on a real MXW01, when I print, then the job carries on")
+    func shortStatusCarriesOn() async throws {
+        await printer.update { $0.statusReply = NotificationTests.realShortStatus }
+        #expect(try await run() == .completed)
+        #expect(await printer.dataSent == raster.bytes)
+    }
+
+    @Test("Given the printer accepts at most 20 bytes per write, then the image is split into writes of 20 bytes or fewer, in order")
+    func splitsToMaximumWriteLength() async throws {
+        await printer.update { $0.maximumWriteLength = 20 }
+        _ = try await run()
+        let chunks = await printer.dataWrites
+        #expect(chunks.allSatisfy { $0.count <= 20 })
+        #expect(await printer.dataSent == raster.bytes)
+    }
 }

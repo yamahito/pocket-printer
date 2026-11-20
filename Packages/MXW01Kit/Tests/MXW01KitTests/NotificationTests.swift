@@ -62,8 +62,23 @@ struct NotificationTests {
         #expect(PrinterStatus(payload: note.payload) == .error(.unknown(0x42)))
     }
 
-    @Test("A status payload too short to read is reported as unreadable")
-    func statusTooShort() {
-        #expect(PrinterStatus(payload: [0, 0, 0]) == .unreadable)
+    /// Recorded from a real MXW01 on 2026-11-20: a 10-byte payload, not the 14+ bytes PROTOCOL.md describes.
+    static let realShortStatus: [UInt8] = [
+        0x22, 0x21, 0xA1, 0x03, 0x0A, 0x00,
+        0x00, 0x00, 0x00, 0x56, 0x0D, 0x00, 0x00, 0x00, 0xB2, 0x00,
+        0x00,
+    ]
+
+    @Test("The short status reply recorded from a real MXW01 parses as a 10-byte A1 payload")
+    func parsesRealShortStatus() throws {
+        let note = try #require(PrinterNotification(bytes: Self.realShortStatus))
+        #expect(note.id == 0xA1)
+        #expect(note.payload == [0x00, 0x00, 0x00, 0x56, 0x0D, 0x00, 0x00, 0x00, 0xB2, 0x00])
+    }
+
+    @Test("A status payload in a layout we don't know yet is kept as unrecognised, not treated as an error")
+    func statusUnrecognisedLayout() throws {
+        let note = try #require(PrinterNotification(bytes: Self.realShortStatus))
+        #expect(PrinterStatus(payload: note.payload) == .unrecognised(note.payload))
     }
 }

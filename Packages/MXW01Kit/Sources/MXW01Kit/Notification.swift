@@ -25,10 +25,11 @@ public enum PrinterProblem: Equatable, Sendable {
 public enum PrinterStatus: Equatable, Sendable {
     case ready(battery: UInt8)
     case error(PrinterProblem)
-    case unreadable
+    /// A reply in a layout we don't understand yet. Some MXW01 firmware sends a 10-byte payload.
+    case unrecognised([UInt8])
 
     public init(payload: [UInt8]) {
-        guard payload.count >= 13 else { self = .unreadable; return }
+        guard payload.count >= 13 else { self = .unrecognised(payload); return }
         guard payload[12] != 0 else { self = .ready(battery: payload[9]); return }
         let code: UInt8 = payload.count >= 14 ? payload[13] : 0
         switch code {

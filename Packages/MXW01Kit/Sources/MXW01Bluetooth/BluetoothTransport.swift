@@ -124,7 +124,11 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
                 throw error
             }
 
-            return await onQueue { PrinterID(self.peripheral!.identifier.uuidString) }
+            return await onQueue {
+                let peripheral = self.peripheral!
+                log.notice("Ready; max write \(peripheral.maximumWriteValueLength(for: .withoutResponse))")
+                return PrinterID(peripheral.identifier.uuidString)
+            }
         } catch let error as ConnectionError {
             throw error
         } catch {
@@ -139,6 +143,10 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
 
     public func writeData(_ bytes: [UInt8]) async throws(TransportError) {
         try await write(bytes) { $0.data }
+    }
+
+    public func maximumWriteLength() async -> Int {
+        await onQueue { self.peripheral?.maximumWriteValueLength(for: .withoutResponse) ?? 20 }
     }
 
     public func disconnect() async {

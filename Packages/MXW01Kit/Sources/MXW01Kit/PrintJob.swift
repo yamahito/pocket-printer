@@ -30,7 +30,6 @@ public enum PrintOutcome: Equatable, Sendable {
 public enum PrintError: Error, Equatable, Sendable {
     case connection(ConnectionError)
     case printer(PrinterProblem)
-    case statusUnreadable
     case noReply(CommandID)
     case printRequestRejected(UInt8)
     case disconnected
@@ -47,7 +46,6 @@ public enum PrintError: Error, Equatable, Sendable {
         case .printer(.overheated): "The printer is too hot. Let it cool down and try again."
         case .printer(.lowBattery): "The printer's battery is too low. Charge it and try again."
         case .printer(.unknown(let code)): "The printer reported error code \(code)."
-        case .statusUnreadable: "The printer's status reply couldn't be read."
         case .noReply(let command): "The printer didn't reply (command \(String(command.rawValue, radix: 16, uppercase: true)))."
         case .printRequestRejected(let code): "The printer refused the job (code \(code))."
         case .disconnected: "The printer disconnected during the job."
@@ -73,9 +71,8 @@ public struct PrintJob: Sendable {
 
         let status = try await request(.getStatus, on: transport, inbox: inbox)
         switch PrinterStatus(payload: status.payload) {
-        case .ready: break
+        case .ready, .unrecognised: break // Like the reference code, carry on if we can't read the layout.
         case .error(let problem): throw PrintError.printer(problem)
-        case .unreadable: throw PrintError.statusUnreadable
         }
 
         let reply = try await request(.printRequest(lineCount: UInt16(raster.lineCount)), on: transport, inbox: inbox)
@@ -83,9 +80,11 @@ public struct PrintJob: Sendable {
         guard code == 0 else { throw PrintError.printRequestRejected(code) }
 
         inbox.discard(.printComplete)
-        let rowBytes = PrintRaster.bytesPerRow
-        for start in stride(from: 0, to: raster.bytes.count, by: rowBytes) {
-            do { try await transport.writeData(Array(raster.bytes[start..<(start + rowBytes)])) }
+        // One row per write, or smaller pieces if the Bluetooth link can't take a whole row.
+        let chunkSize = max(1, min(PrintRaster.bytesPerRow, await transport.maximumWriteLength()))
+        for start in stride(from: 0, to: raster.bytes.count, by: chunkSize) {
+            let end = min(start + chunkSize, raster.bytes.count)
+            do { try await transport.writeData(Array(raster.bytes[start..<end])) }
             catch { throw PrintError.disconnected }
             try await pause(timings.betweenChunks)
         }

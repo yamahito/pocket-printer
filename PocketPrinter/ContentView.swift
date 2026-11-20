@@ -115,6 +115,7 @@ private final class PreviewTransport: PrinterTransport {
     func connect(to printer: PrinterID?) async throws(ConnectionError) -> PrinterID { throw .printerNotFound }
     func writeCommand(_ bytes: [UInt8]) async throws(TransportError) {}
     func writeData(_ bytes: [UInt8]) async throws(TransportError) {}
+    func maximumWriteLength() async -> Int { 20 }
     func disconnect() async {}
 }
 
