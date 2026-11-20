@@ -1,0 +1,93 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+
+public enum ImageError: Error, Equatable, Sendable {
+    case unreadable
+
+    public var message: String {
+        switch self {
+        case .unreadable: "Pocket Printer can't read that file as an image."
+        }
+    }
+}
+
+/// An image ready to dither: exactly 384 pixels wide, greyscale, upright.
+public struct PreparedImage: Equatable, Sendable {
+    public let grey: GreyImage
+    /// The image was longer than `ImagePreparation.maximumRows` and has been cut.
+    public let wasShortened: Bool
+}
+
+/// Turns an image file into a 384-wide greyscale image.
+///
+/// Wider images are scaled down to 384 pixels; narrower ones keep their size and are centred on white.
+/// Large photos are decoded at a reduced size, so the full-resolution image is never held in memory.
+public enum ImagePreparation {
+    /// About one metre of paper at 8 dots per millimetre.
+    public static let maximumRows = 8000
+    static let width = MonochromeImage.width
+
+    public static func prepare(_ data: Data) throws(ImageError) -> PreparedImage {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              CGImageSourceGetCount(source) > 0,
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              var sourceWidth = properties[kCGImagePropertyPixelWidth] as? Int,
+              var sourceHeight = properties[kCGImagePropertyPixelHeight] as? Int,
+              sourceWidth > 0, sourceHeight > 0
+        else { throw .unreadable }
+
+        // EXIF orientations 5–8 are rotated a quarter turn, so width and height swap when upright.
+        if let orientation = properties[kCGImagePropertyOrientation] as? Int, orientation >= 5 {
+            swap(&sourceWidth, &sourceHeight)
+        }
+
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: decodeSize(width: sourceWidth, height: sourceHeight),
+        ]
+        guard let decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
+            throw .unreadable
+        }
+
+        let drawWidth = min(sourceWidth, width)
+        let fullHeight = max(1, Int((Double(sourceHeight) * Double(drawWidth) / Double(sourceWidth)).rounded()))
+        return render(decoded, drawWidth: drawWidth, fullHeight: fullHeight)
+    }
+
+    /// The longest side to decode at: just over what a 384-wide print needs, never more than the original.
+    static func decodeSize(width sourceWidth: Int, height sourceHeight: Int) -> Int {
+        let scale = min(1, Double(width) / Double(sourceWidth))
+        let needed = Int((Double(max(sourceWidth, sourceHeight)) * scale).rounded(.up))
+        return min(max(sourceWidth, sourceHeight), needed + 1)
+    }
+
+    private static func render(_ image: CGImage, drawWidth: Int, fullHeight: Int) -> PreparedImage {
+        let rows = min(fullHeight, maximumRows)
+        let left = (width - drawWidth) / 2
+
+        var rgba = [UInt8](repeating: 255, count: width * rows * 4)
+        rgba.withUnsafeMutableBytes { buffer in
+            let context = CGContext(
+                data: buffer.baseAddress, width: width, height: rows, bitsPerComponent: 8, bytesPerRow: width * 4,
+                space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
+            context.fill(CGRect(x: 0, y: 0, width: width, height: rows))
+            context.interpolationQuality = .high
+            // CoreGraphics counts y from the bottom; align the image's top with the top of the canvas.
+            context.draw(image, in: CGRect(x: left, y: rows - fullHeight, width: drawWidth, height: fullHeight))
+        }
+
+        var grey = [UInt8](repeating: 255, count: width * rows)
+        for index in grey.indices {
+            let r = Int(rgba[index * 4]), g = Int(rgba[index * 4 + 1]), b = Int(rgba[index * 4 + 2])
+            // Rec. 601 luma. The canvas starts white, so transparent areas are already white.
+            grey[index] = UInt8((299 * r + 587 * g + 114 * b + 500) / 1000)
+        }
+        return PreparedImage(grey: GreyImage(width: width, height: rows, pixels: grey),
+                             wasShortened: fullHeight > maximumRows)
+    }
+}

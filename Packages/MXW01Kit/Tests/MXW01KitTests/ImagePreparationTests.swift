@@ -1,0 +1,106 @@
+import Foundation
+import Testing
+@testable import MXW01Kit
+
+@Suite("Preparing images")
+struct ImagePreparationTests {
+    typealias RGBA = TestImages.RGBA
+
+    @Test("Given an image wider than 384 px, when it is prepared, then it is scaled to 384 px wide with its proportions kept")
+    func scalesWideImagesDown() throws {
+        // 768 × 100, left half black.
+        let data = TestImages.make(width: 768, height: 100) { x, _ in x < 384 ? TestImages.black : TestImages.white }
+        let grey = try ImagePreparation.prepare(data).grey
+        #expect(grey.width == 384)
+        #expect(grey.height == 50)
+        #expect(grey[50, 25] < 20)
+        #expect(grey[330, 25] > 235)
+    }
+
+    @Test("Given an image narrower than 384 px, when it is prepared, then it keeps its size and is centred with white on both sides, the odd pixel going right")
+    func padsNarrowImages() throws {
+        let data = TestImages.make(width: 101, height: 10) { _, _ in TestImages.black }
+        let grey = try ImagePreparation.prepare(data).grey
+        #expect(grey.width == 384)
+        #expect(grey.height == 10)
+        for y in 0..<10 {
+            for x in 0..<384 {
+                let inside = (141..<242).contains(x)
+                #expect(grey[x, y] == (inside ? 0 : 255), "pixel \(x), \(y)")
+            }
+        }
+    }
+
+    @Test("Given a coloured image, when it is prepared, then each pixel becomes grey by standard brightness weighting")
+    func greyscaleWeighting() throws {
+        // Three 128-pixel bands: pure red, green and blue.
+        let data = TestImages.make(width: 384, height: 4) { x, _ in
+            switch x / 128 {
+            case 0: RGBA(r: 255, g: 0, b: 0, a: 255)
+            case 1: RGBA(r: 0, g: 255, b: 0, a: 255)
+            default: RGBA(r: 0, g: 0, b: 255, a: 255)
+            }
+        }
+        let grey = try ImagePreparation.prepare(data).grey
+        let (red, green, blue) = (Int(grey[64, 2]), Int(grey[192, 2]), Int(grey[320, 2]))
+        // Rec. 601 luma: 0.299 R + 0.587 G + 0.114 B.
+        #expect(abs(red - 76) <= 2)
+        #expect(abs(green - 150) <= 2)
+        #expect(abs(blue - 29) <= 2)
+    }
+
+    @Test("Given an image with transparent areas, when it is prepared, then those areas are white")
+    func transparencyIsWhite() throws {
+        let data = TestImages.make(width: 384, height: 4) { x, _ in x < 192 ? TestImages.clear : TestImages.black }
+        let grey = try ImagePreparation.prepare(data).grey
+        #expect(grey[50, 2] == 255)
+        #expect(grey[300, 2] == 0)
+    }
+
+    @Test("Given a photo whose EXIF orientation says it was taken in portrait, when it is prepared, then it comes out upright")
+    func honoursExifOrientation() throws {
+        // Stored as 40 × 20 with the left half black. Orientation 6 means "rotate 90° clockwise to display",
+        // so upright it is 20 wide × 40 tall with the top half black.
+        let data = TestImages.make(width: 40, height: 20, type: .jpeg, orientation: 6) { x, _ in
+            x < 20 ? TestImages.black : TestImages.white
+        }
+        let grey = try ImagePreparation.prepare(data).grey
+        #expect(grey.height == 40)
+        let left = (384 - 20) / 2
+        #expect(grey[left + 10, 5] < 40)    // top: black
+        #expect(grey[left + 10, 35] > 215)  // bottom: white
+    }
+
+    @Test("Given a large photo, then it is decoded at a reduced size rather than in full", arguments: [(8000, 6000), (6000, 8000)])
+    func decodesLargePhotosSmall(size: (Int, Int)) {
+        let decodeSize = ImagePreparation.decodeSize(width: size.0, height: size.1)
+        // A 48-megapixel photo is decoded with its longest side at most a little over what printing needs.
+        #expect(decodeSize <= 520)
+        #expect(decodeSize >= 384)
+    }
+
+    @Test("A photo much larger than the paper is scaled to the full width")
+    func largePhotoEndToEnd() throws {
+        let data = TestImages.make(width: 2000, height: 1500) { _, _ in TestImages.white }
+        let prepared = try ImagePreparation.prepare(data)
+        #expect(prepared.grey.width == 384)
+        #expect(prepared.grey.height == 288)
+        #expect(!prepared.wasShortened)
+    }
+
+    @Test("Given a very tall image, when it is prepared, then it is cut at the maximum length and marked as shortened")
+    func cutsVeryTallImages() throws {
+        let data = TestImages.make(width: 100, height: 9000) { _, y in y < 10 ? TestImages.black : TestImages.white }
+        let prepared = try ImagePreparation.prepare(data)
+        #expect(prepared.grey.height == ImagePreparation.maximumRows)
+        #expect(prepared.wasShortened)
+        #expect(prepared.grey[192, 5] == 0)  // the top of the image is kept
+    }
+
+    @Test("Given a file that isn't an image, when it is prepared, then it fails as unreadable")
+    func rejectsNonImages() {
+        #expect(throws: ImageError.unreadable) {
+            try ImagePreparation.prepare(Data("not an image".utf8))
+        }
+    }
+}
