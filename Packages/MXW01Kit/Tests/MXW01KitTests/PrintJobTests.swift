@@ -95,4 +95,27 @@ struct PrintJobTests {
         await #expect(throws: PrintError.printer(.outOfPaper)) { try await run() }
         #expect(await printer.dataSent.isEmpty)
     }
+
+    @Test("Given the printer is still starting up, when I print, then the app waits until it is ready and then prints")
+    func waitsForStandby() async throws {
+        let startingUp = NotificationTests.realStartingUpStatus
+        await printer.update { $0.queuedStatusReplies = [startingUp, startingUp] }
+        #expect(try await run() == .completed)
+        #expect(await printer.commandIDs == [0xA2, 0xA1, 0xA1, 0xA1, 0xA9, 0xAD])
+        #expect(await printer.dataSent == raster.bytes)
+    }
+
+    @Test("Given the printer stays busy, when I print, then the job stops as busy without sending the print request")
+    func staysBusy() async {
+        await printer.update { $0.statusReply = NotificationTests.realStartingUpStatus }
+        await #expect(throws: PrintError.printerBusy) { try await run() }
+        #expect(await !printer.commandIDs.contains(0xA9))
+        #expect(await printer.dataSent.isEmpty)
+    }
+
+    @Test("A busy or refused printer gets a message that suggests trying again")
+    func busyMessages() {
+        #expect(PrintError.printerBusy.message == "The printer is busy or still starting up. Try again in a moment.")
+        #expect(PrintError.printRequestRejected(1).message == "The printer wasn't ready for the job. Try again in a moment.")
+    }
 }

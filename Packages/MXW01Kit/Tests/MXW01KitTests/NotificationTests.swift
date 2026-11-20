@@ -83,6 +83,19 @@ struct NotificationTests {
         0x00,
     ]
 
+    /// Recorded straight after switching the printer on: state 5, and it refused a print request.
+    static let realStartingUpStatus: [UInt8] = [
+        0x22, 0x21, 0xA1, 0x03, 0x0A, 0x00,
+        0x05, 0x00, 0x00, 0x58, 0x11, 0x00, 0x00, 0x00, 0xB5, 0x00,
+        0x00,
+    ]
+
+    @Test("Given the real printer's status reply just after switching on, then it is busy, not ready")
+    func realStatusStartingUp() throws {
+        let note = try #require(PrinterNotification(bytes: Self.realStartingUpStatus))
+        #expect(PrinterStatus(payload: note.payload) == .busy(state: 5))
+    }
+
     @Test("Given the real printer's status reply with paper loaded, then it is ready with 86% battery")
     func realStatusReady() throws {
         let note = try #require(PrinterNotification(bytes: Self.realShortStatus))

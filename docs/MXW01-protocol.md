@@ -78,7 +78,7 @@ paper out:     00 00 00 56 0F 00 01 01 3F 0C
 
 | Payload byte | Meaning |
 |---|---|
-| 0 | State (0 = standby) 📙 |
+| 0 | State: `0` = standby ✅. It was `5` just after switching on, when the printer refused a print request with `01` ✅. PROTOCOL.md says `1` = printing 📙. The app waits for `0` before printing |
 | 3 | Battery level, as a percentage (`56` = 86%). It changed to `58` (88%) in a later session, so it does track the battery ✅ |
 | 4 | Temperature: 13–14 when idle, rising to 19 straight after an 800-row print ✅ (not used yet) |
 | 6 | `0` = OK, otherwise an error ✅ |
@@ -89,7 +89,7 @@ PROTOCOL.md puts the flag at payload byte 12 and the error at 13. Those position
 
 The reply ends with `00`, not `FF`.
 
-After `AA` (print complete), the printer also sends an `A1` status reply that nobody asked for. ✅ The app discards any stale reply before asking for status, so this does no harm.
+After `AA` (print complete), and sometimes after `A9`, the printer also sends an `A1` status reply that nobody asked for. ✅ The app discards any stale reply before asking for status, so this does no harm.
 
 If a reply is too short to hold the error flag, the app carries on printing, as the reference code does. If the printer reports a problem, the app sends no image data.
 
@@ -97,7 +97,7 @@ If a reply is too short to hold the error flag, the app carries on printing, as 
 
 1. Connect, find the service and the three characteristics, and turn on notifications from `AE02`.
 2. Send `A2` (intensity), then wait 100 ms.
-3. Send `A1`, then wait up to 7 s for the status reply. Stop if the printer reports a problem.
+3. Send `A1`, then wait up to 7 s for the status reply. Stop if the printer reports a problem. If the state isn't `0` (standby), ask again every 0.5 s, for up to 10 s.
 4. Send `A9` with the line count, then wait up to 7 s. Stop unless the reply is `00`.
 5. Send the image to `AE03` in writes of at most 48 bytes (one row), 15 ms apart, and smaller if the link needs it. ✅ The real printer allows **20 bytes per write** straight after connecting, and **182** once setup has finished. The app asks CoreBluetooth for the maximum just before sending, and splits rows if they don't fit. Before each write, it also waits for CoreBluetooth's write-ready signal.
 6. Send `AD`, then wait 100 ms.

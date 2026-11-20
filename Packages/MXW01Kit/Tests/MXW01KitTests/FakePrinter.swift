@@ -11,6 +11,8 @@ actor FakePrinter: PrinterTransport {
     struct Behaviour: Sendable {
         var connectResults: [Result<PrinterID, ConnectionError>] = []
         var statusReply: [UInt8] = NotificationTests.statusPacket()
+        /// Sent, in order, before falling back to `statusReply`.
+        var queuedStatusReplies: [[UInt8]] = []
         var printRequestReply: UInt8 = 0x00
         var repliesToStatus = true
         var sendsPrintComplete = true
@@ -67,7 +69,7 @@ actor FakePrinter: PrinterTransport {
         writes.append(.command(bytes))
         switch bytes[2] {
         case CommandID.getStatus.rawValue where behaviour.repliesToStatus:
-            notify(behaviour.statusReply)
+            notify(behaviour.queuedStatusReplies.isEmpty ? behaviour.statusReply : behaviour.queuedStatusReplies.removeFirst())
         case CommandID.printRequest.rawValue:
             notify([0x22, 0x21, 0xA9, 0x00, 0x01, 0x00, behaviour.printRequestReply, 0xFF])
         case CommandID.flush.rawValue where behaviour.sendsPrintComplete:

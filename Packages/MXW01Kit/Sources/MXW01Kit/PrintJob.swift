@@ -5,16 +5,20 @@ public struct PrintTimings: Sendable {
     public var replyTimeout: Duration
     public var completionBaseTimeout: Duration
     public var completionLinesPerSecond: Double
+    public var statusPollInterval: Duration
+    public var readyTimeout: Duration
 
     /// Values from the reference implementation.
     public static let standard = PrintTimings(
         afterIntensity: .milliseconds(100), betweenChunks: .milliseconds(15), afterFlush: .milliseconds(100),
-        replyTimeout: .seconds(7), completionBaseTimeout: .seconds(15), completionLinesPerSecond: 15)
+        replyTimeout: .seconds(7), completionBaseTimeout: .seconds(15), completionLinesPerSecond: 15,
+        statusPollInterval: .milliseconds(500), readyTimeout: .seconds(10))
 
     /// No pacing and short timeouts, for tests.
     static let fast = PrintTimings(
         afterIntensity: .zero, betweenChunks: .zero, afterFlush: .zero,
-        replyTimeout: .milliseconds(200), completionBaseTimeout: .milliseconds(200), completionLinesPerSecond: 1_000_000)
+        replyTimeout: .milliseconds(200), completionBaseTimeout: .milliseconds(200), completionLinesPerSecond: 1_000_000,
+        statusPollInterval: .milliseconds(1), readyTimeout: .milliseconds(100))
 
     func completionTimeout(lines: Int) -> Duration {
         completionBaseTimeout + .seconds(Double(lines) / completionLinesPerSecond)
@@ -32,6 +36,7 @@ public enum PrintError: Error, Equatable, Sendable {
     case printer(PrinterProblem)
     case noReply(CommandID)
     case printRequestRejected(UInt8)
+    case printerBusy
     case disconnected
 
     public var message: String {
@@ -47,7 +52,8 @@ public enum PrintError: Error, Equatable, Sendable {
         case .printer(.lowBattery): "The printer's battery is too low. Charge it and try again."
         case .printer(.unknown(let code)): "The printer reported error code \(code)."
         case .noReply(let command): "The printer didn't reply (command \(String(command.rawValue, radix: 16, uppercase: true)))."
-        case .printRequestRejected(let code): "The printer refused the job (code \(code))."
+        case .printRequestRejected: "The printer wasn't ready for the job. Try again in a moment."
+        case .printerBusy: "The printer is busy or still starting up. Try again in a moment."
         case .disconnected: "The printer disconnected during the job."
         }
     }
@@ -69,10 +75,20 @@ public struct PrintJob: Sendable {
         try await send(.setIntensity(intensity), on: transport)
         try await pause(timings.afterIntensity)
 
-        let status = try await request(.getStatus, on: transport, inbox: inbox)
-        switch PrinterStatus(payload: status.payload) {
-        case .ready, .unrecognised: break // Like the reference code, carry on if we can't read the layout.
-        case .error(let problem): throw PrintError.printer(problem)
+        // Wait for standby: straight after switching on, the printer refuses jobs for a moment.
+        let clock = ContinuousClock()
+        let deadline = clock.now + timings.readyTimeout
+        waitForStandby: while true {
+            let status = try await request(.getStatus, on: transport, inbox: inbox)
+            switch PrinterStatus(payload: status.payload) {
+            case .ready, .unrecognised:
+                break waitForStandby // Like the reference code, carry on if we can't read the layout.
+            case .error(let problem):
+                throw PrintError.printer(problem)
+            case .busy:
+                guard clock.now < deadline else { throw PrintError.printerBusy }
+                try await pause(timings.statusPollInterval)
+            }
         }
 
         let reply = try await request(.printRequest(lineCount: UInt16(raster.lineCount)), on: transport, inbox: inbox)
