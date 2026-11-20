@@ -18,6 +18,8 @@ actor FakePrinter: PrinterTransport {
         var sendsPrintComplete = true
         var disconnectsAfterDataChunks: Int?
         var maximumWriteLength = 512
+        /// Makes each image data write take this long, to observe a job mid-send.
+        var dataWriteDelay: Duration?
     }
     private var behaviour = Behaviour()
 
@@ -79,7 +81,8 @@ actor FakePrinter: PrinterTransport {
         }
     }
 
-    func writeData(_ bytes: [UInt8]) throws(TransportError) {
+    func writeData(_ bytes: [UInt8]) async throws(TransportError) {
+        if let delay = behaviour.dataWriteDelay { try? await Task.sleep(for: delay) }
         guard isConnected else { throw .disconnected }
         writes.append(.data(bytes))
         if let limit = behaviour.disconnectsAfterDataChunks, dataWrites.count >= limit {
