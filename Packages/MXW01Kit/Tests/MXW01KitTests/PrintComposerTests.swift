@@ -1,0 +1,83 @@
+import Foundation
+import Testing
+@testable import MXW01Kit
+
+@MainActor
+@Suite("Choosing what to print")
+struct PrintComposerTests {
+    /// A 384-wide gradient, so the two dither modes give visibly different results.
+    let gradient = TestImages.make(width: 384, height: 40) { x, _ in
+        let level = UInt8(x * 255 / 383)
+        return TestImages.RGBA(r: level, g: level, b: level, a: 255)
+    }
+
+    @Test("Before any image is chosen, the preview is the test pattern")
+    func startsWithTestPattern() {
+        let composer = PrintComposer()
+        #expect(composer.preview == TestPattern.make())
+    }
+
+    @Test("Given I've chosen an image, then the preview shows the dithered result exactly as it will print")
+    func previewIsDitheredImage() async throws {
+        let composer = PrintComposer(mode: .floydSteinberg)
+        await composer.load(gradient)
+        let expected = MonochromeImage(try ImagePreparation.prepare(gradient).grey, mode: .floydSteinberg)
+        #expect(composer.preview == expected)
+        #expect(composer.raster == PrintRaster(expected))
+    }
+
+    @Test("Given I switch between Floyd–Steinberg and threshold, then the preview updates")
+    func switchingModeUpdatesPreview() async throws {
+        let composer = PrintComposer(mode: .floydSteinberg)
+        await composer.load(gradient)
+        let dithered = composer.preview
+        composer.mode = .threshold
+        let grey = try ImagePreparation.prepare(gradient).grey
+        #expect(composer.preview == MonochromeImage(grey, mode: .threshold))
+        #expect(composer.preview != dithered)
+    }
+
+    @Test("Given a very tall image, then the app says it was shortened")
+    func shortenedNotice() async {
+        let tall = TestImages.make(width: 100, height: 9000) { _, _ in TestImages.white }
+        let composer = PrintComposer()
+        await composer.load(tall)
+        #expect(composer.notice == "This image is longer than 1 metre, so only the top metre will print.")
+    }
+
+    @Test("Given a file that isn't an image, when I choose it, then the app says it can't read it and keeps the previous choice")
+    func unreadableFile() async {
+        let composer = PrintComposer()
+        await composer.load(Data("hello".utf8))
+        #expect(composer.errorMessage == ImageError.unreadable.message)
+        #expect(composer.preview == TestPattern.make())
+    }
+
+    @Test("Choosing a good image after a bad one clears the error")
+    func goodImageClearsError() async {
+        let composer = PrintComposer()
+        await composer.load(Data("hello".utf8))
+        await composer.load(gradient)
+        #expect(composer.errorMessage == nil)
+    }
+
+    @Test("Going back to the test pattern shows it again")
+    func backToTestPattern() async {
+        let composer = PrintComposer()
+        await composer.load(gradient)
+        composer.useTestPattern()
+        #expect(composer.preview == TestPattern.make())
+        #expect(composer.notice == nil)
+    }
+
+    @Test("Given I've chosen an image, when I tap Print, then exactly the previewed image is sent to the printer")
+    func printsTheChosenImage() async {
+        let printer = FakePrinter()
+        let controller = PrinterController(transport: printer, memory: InMemoryPrinterMemory(), timings: .fast)
+        let composer = PrintComposer()
+        await composer.load(gradient)
+        await controller.print(composer.raster, intensity: 0x5D)
+        #expect(controller.job == .finished(.completed))
+        #expect(await printer.dataSent == PrintRaster(composer.preview).bytes)
+    }
+}
