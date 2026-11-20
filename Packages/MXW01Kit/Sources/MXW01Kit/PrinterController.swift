@@ -211,16 +211,3 @@ public final class PrinterController {
         }
     }
 }
-
-/// Stores the last printer in UserDefaults.
-public final class UserDefaultsPrinterMemory: PrinterMemory {
-    private let defaults: UserDefaults
-    private let key = "lastPrinterID"
-
-    public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
-
-    public var lastPrinter: PrinterID? {
-        get { defaults.string(forKey: key).map(PrinterID.init) }
-        set { defaults.set(newValue?.rawValue, forKey: key) }
-    }
-}

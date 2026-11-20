@@ -9,17 +9,50 @@
 /* Begin PBXBuildFile section */
 		A10000000000000000000101 /* MXW01Kit in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000301 /* MXW01Kit */; };
 		A10000000000000000000102 /* MXW01Bluetooth in Frameworks */ = {isa = PBXBuildFile; productRef = A10000000000000000000302 /* MXW01Bluetooth */; };
+		A20000000000000000000101 /* MXW01Kit in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000301 /* MXW01Kit */; };
+		A20000000000000000000102 /* MXW01Bluetooth in Frameworks */ = {isa = PBXBuildFile; productRef = A20000000000000000000302 /* MXW01Bluetooth */; };
+		A20000000000000000000103 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A20000000000000000000201 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		A20000000000000000000901 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = A10000000000000000000801 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A20000000000000000000701;
+			remoteInfo = ShareExtension;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		A20000000000000000000505 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				A20000000000000000000103 /* ShareExtension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		A10000000000000000000201 /* PocketPrinter.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = PocketPrinter.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		A10000000000000000000202 /* MXW01Kit */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = MXW01Kit; path = Packages/MXW01Kit; sourceTree = "<group>"; };
+		A20000000000000000000201 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		A10000000000000000000401 /* PocketPrinter */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = PocketPrinter;
+			sourceTree = "<group>";
+		};
+		A20000000000000000000401 /* ShareExtension */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = ShareExtension;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -34,6 +67,15 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A20000000000000000000501 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A20000000000000000000101 /* MXW01Kit in Frameworks */,
+				A20000000000000000000102 /* MXW01Bluetooth in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -41,6 +83,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000401 /* PocketPrinter */,
+				A20000000000000000000401 /* ShareExtension */,
 				A10000000000000000000202 /* MXW01Kit */,
 				A10000000000000000000602 /* Products */,
 			);
@@ -50,6 +93,7 @@
 			isa = PBXGroup;
 			children = (
 				A10000000000000000000201 /* PocketPrinter.app */,
+				A20000000000000000000201 /* ShareExtension.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -64,10 +108,12 @@
 				A10000000000000000000702 /* Sources */,
 				A10000000000000000000501 /* Frameworks */,
 				A10000000000000000000703 /* Resources */,
+				A20000000000000000000505 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				A20000000000000000000902 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				A10000000000000000000401 /* PocketPrinter */,
@@ -81,6 +127,30 @@
 			productReference = A10000000000000000000201 /* PocketPrinter.app */;
 			productType = "com.apple.product-type.application";
 		};
+		A20000000000000000000701 /* ShareExtension */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A20000000000000000000903 /* Build configuration list for PBXNativeTarget "ShareExtension" */;
+			buildPhases = (
+				A20000000000000000000702 /* Sources */,
+				A20000000000000000000501 /* Frameworks */,
+				A20000000000000000000703 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				A20000000000000000000401 /* ShareExtension */,
+			);
+			name = ShareExtension;
+			packageProductDependencies = (
+				A20000000000000000000301 /* MXW01Kit */,
+				A20000000000000000000302 /* MXW01Bluetooth */,
+			);
+			productName = ShareExtension;
+			productReference = A20000000000000000000201 /* ShareExtension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -92,6 +162,9 @@
 				LastUpgradeCheck = 2600;
 				TargetAttributes = {
 					A10000000000000000000701 = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					A20000000000000000000701 = {
 						CreatedOnToolsVersion = 26.0;
 					};
 				};
@@ -114,12 +187,20 @@
 			projectRoot = "";
 			targets = (
 				A10000000000000000000701 /* PocketPrinter */,
+				A20000000000000000000701 /* ShareExtension */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
 		A10000000000000000000703 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A20000000000000000000703 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -136,7 +217,22 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		A20000000000000000000702 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		A20000000000000000000902 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = A20000000000000000000701 /* ShareExtension */;
+			targetProxy = A20000000000000000000901 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
 		A10000000000000000000911 /* Debug */ = {
@@ -237,6 +333,64 @@
 			};
 			name = Release;
 		};
+		A20000000000000000000921 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = BURGC3PVY5;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "ShareExtension-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Pocket Printer";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Pocket Printer uses Bluetooth to send your pictures to your MXW01 thermal printer.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yamahito.PocketPrinter.ShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator xros xrsimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2,7";
+			};
+			name = Debug;
+		};
+		A20000000000000000000922 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ShareExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = BURGC3PVY5;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "ShareExtension-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Pocket Printer";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Pocket Printer uses Bluetooth to send your pictures to your MXW01 thermal printer.";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.yamahito.PocketPrinter.ShareExtension;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator xros xrsimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2,7";
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -258,6 +412,15 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		A20000000000000000000903 /* Build configuration list for PBXNativeTarget "ShareExtension" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A20000000000000000000921 /* Debug */,
+				A20000000000000000000922 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
@@ -273,6 +436,14 @@
 			productName = MXW01Kit;
 		};
 		A10000000000000000000302 /* MXW01Bluetooth */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MXW01Bluetooth;
+		};
+		A20000000000000000000301 /* MXW01Kit */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = MXW01Kit;
+		};
+		A20000000000000000000302 /* MXW01Bluetooth */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = MXW01Bluetooth;
 		};

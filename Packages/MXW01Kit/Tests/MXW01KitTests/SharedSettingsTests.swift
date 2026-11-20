@@ -1,0 +1,51 @@
+import Foundation
+import Testing
+@testable import MXW01Kit
+
+@MainActor
+@Suite("Settings shared between the app and the share sheet")
+struct SharedSettingsTests {
+    let suiteName = "test.\(UUID().uuidString)"
+    var store: UserDefaults { UserDefaults(suiteName: suiteName)! }
+
+    @Test("With nothing saved yet, darkness is 93, the style is Photo and there is no printer")
+    func defaults() {
+        let settings = SharedSettings(defaults: store)
+        #expect(settings.intensity == 0x5D)
+        #expect(settings.ditherMode == .floydSteinberg)
+        #expect(settings.lastPrinter == nil)
+    }
+
+    @Test("Given I change darkness and style in the app, then the share sheet uses the new values")
+    func appToShareSheet() {
+        let app = SharedSettings(defaults: store)
+        app.intensity = 120
+        app.ditherMode = .threshold
+        let shareSheet = SharedSettings(defaults: store)
+        #expect(shareSheet.intensity == 120)
+        #expect(shareSheet.ditherMode == .threshold)
+    }
+
+    @Test("Given the share sheet has printed, then the app reconnects to the same printer")
+    func rememberedPrinterIsShared() async {
+        let shareSheet = SharedSettings(defaults: store)
+        let controller = PrinterController(transport: FakePrinter(), memory: shareSheet, timings: .fast)
+        await controller.print(PrintRaster(TestPattern.make()), intensity: 0x5D)
+        let app = SharedSettings(defaults: store)
+        #expect(app.lastPrinter == PrinterID("fake-printer"))
+    }
+
+    @Test("Only settings are stored in the shared container, never image data")
+    func onlySettingsStored() async {
+        let settings = SharedSettings(defaults: store)
+        settings.intensity = 100
+        settings.ditherMode = .threshold
+        let composer = PrintComposer(mode: settings.ditherMode)
+        await composer.load(TestImages.make(width: 50, height: 50) { _, _ in TestImages.black })
+        let controller = PrinterController(transport: FakePrinter(), memory: settings, timings: .fast)
+        await controller.print(composer.raster, intensity: settings.intensity)
+        let stored = Set(store.persistentDomain(forName: suiteName)?.keys ?? [:].keys)
+        #expect(!stored.isEmpty)
+        #expect(stored.isSubset(of: SharedSettings.keys))
+    }
+}
