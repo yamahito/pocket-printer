@@ -40,6 +40,8 @@ Packages/MXW01Kit/
   Sources/MXW01Bluetooth/    The CoreBluetooth adapter, a thin layer over MXW01Kit
   Sources/PocketPrinterUI/   SwiftUI pieces shared by the app and the share sheet
   Tests/MXW01KitTests/       Tests, including a fake printer that stands in for Bluetooth
+PocketPrinter/Assets.xcassets  The app icon (iPhone, and a three-layer version for Vision Pro)
+tools/make_icon.py           Draws the icon. Run `python3 tools/make_icon.py` (needs Pillow) after changing it
 docs/MXW01-protocol.md       How the printer protocol works, and what's confirmed
 BRIEF.md                     The original brief and ways of working
 ```
