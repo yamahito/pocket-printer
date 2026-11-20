@@ -17,6 +17,8 @@ public struct PreparedImage: Equatable, Sendable {
     public let grey: GreyImage
     /// The image was longer than `ImagePreparation.maximumRows` and has been cut.
     public let wasShortened: Bool
+    /// For a PDF, how many pages it has (only the first is prepared). 1 for an image.
+    public var pageCount: Int = 1
 }
 
 /// Turns an image file into a 384-wide greyscale image.
@@ -29,6 +31,9 @@ public enum ImagePreparation {
     static let width = MonochromeImage.width
 
     public static func prepare(_ data: Data) throws(ImageError) -> PreparedImage {
+        if data.starts(with: Array("%PDF".utf8)) {
+            return try preparePDF(data)
+        }
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               CGImageSourceGetCount(source) > 0,
               let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
@@ -64,10 +69,49 @@ public enum ImagePreparation {
         return min(max(sourceWidth, sourceHeight), needed + 1)
     }
 
+    /// Renders the first page of a PDF at the full print width (PDFs are vector, so they scale up cleanly).
+    private static func preparePDF(_ data: Data) throws(ImageError) -> PreparedImage {
+        guard let provider = CGDataProvider(data: data as CFData),
+              let document = CGPDFDocument(provider),
+              document.numberOfPages > 0,
+              let page = document.page(at: 1)
+        else { throw .unreadable }
+
+        let box = page.getBoxRect(.cropBox)
+        let quarterTurned = page.rotationAngle % 180 != 0
+        let pageWidth = quarterTurned ? box.height : box.width
+        let pageHeight = quarterTurned ? box.width : box.height
+        guard pageWidth > 0, pageHeight > 0 else { throw .unreadable }
+
+        let scale = Double(width) / pageWidth
+        let fullHeight = max(1, Int((pageHeight * scale).rounded()))
+        let rows = min(fullHeight, maximumRows)
+        let grey = renderCanvas(rows: rows) { context in
+            // Align the top of the page with the top of the canvas, then scale up to 384 wide.
+            context.translateBy(x: 0, y: CGFloat(rows - fullHeight))
+            context.scaleBy(x: scale, y: scale)
+            // Handles the page's own rotation and crop-box offset at its natural size.
+            context.concatenate(page.getDrawingTransform(
+                .cropBox, rect: CGRect(x: 0, y: 0, width: pageWidth, height: pageHeight),
+                rotate: 0, preserveAspectRatio: true))
+            context.drawPDFPage(page)
+        }
+        return PreparedImage(grey: grey, wasShortened: fullHeight > maximumRows, pageCount: document.numberOfPages)
+    }
+
     private static func render(_ image: CGImage, drawWidth: Int, fullHeight: Int) -> PreparedImage {
         let rows = min(fullHeight, maximumRows)
         let left = (width - drawWidth) / 2
+        let grey = renderCanvas(rows: rows) { context in
+            context.interpolationQuality = .high
+            // CoreGraphics counts y from the bottom; align the image's top with the top of the canvas.
+            context.draw(image, in: CGRect(x: left, y: rows - fullHeight, width: drawWidth, height: fullHeight))
+        }
+        return PreparedImage(grey: grey, wasShortened: fullHeight > maximumRows)
+    }
 
+    /// Draws onto a white 384-wide canvas and converts the result to greyscale.
+    private static func renderCanvas(rows: Int, draw: (CGContext) -> Void) -> GreyImage {
         var rgba = [UInt8](repeating: 255, count: width * rows * 4)
         rgba.withUnsafeMutableBytes { buffer in
             let context = CGContext(
@@ -76,9 +120,7 @@ public enum ImagePreparation {
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
             context.setFillColor(CGColor(srgbRed: 1, green: 1, blue: 1, alpha: 1))
             context.fill(CGRect(x: 0, y: 0, width: width, height: rows))
-            context.interpolationQuality = .high
-            // CoreGraphics counts y from the bottom; align the image's top with the top of the canvas.
-            context.draw(image, in: CGRect(x: left, y: rows - fullHeight, width: drawWidth, height: fullHeight))
+            draw(context)
         }
 
         var grey = [UInt8](repeating: 255, count: width * rows)
@@ -87,7 +129,6 @@ public enum ImagePreparation {
             // Rec. 601 luma. The canvas starts white, so transparent areas are already white.
             grey[index] = UInt8((299 * r + 587 * g + 114 * b + 500) / 1000)
         }
-        return PreparedImage(grey: GreyImage(width: width, height: rows, pixels: grey),
-                             wasShortened: fullHeight > maximumRows)
+        return GreyImage(width: width, height: rows, pixels: grey)
     }
 }

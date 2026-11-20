@@ -103,4 +103,28 @@ struct ImagePreparationTests {
             try ImagePreparation.prepare(Data("not an image".utf8))
         }
     }
+
+    @Test("Given a PDF, when it is prepared, then its first page fills the full 384 px width")
+    func pdfFirstPage() throws {
+        let prepared = try ImagePreparation.prepare(TestImages.pdf(width: 200, height: 100, pages: 2, blackTop: 50))
+        #expect(prepared.grey.width == 384)
+        #expect(prepared.grey.height == 192)
+        #expect(prepared.grey[192, 20] < 20)    // top half black
+        #expect(prepared.grey[192, 170] > 235)  // bottom half white
+        #expect(prepared.pageCount == 2)
+    }
+
+    @Test("An image has a page count of one")
+    func imagePageCount() throws {
+        let prepared = try ImagePreparation.prepare(TestImages.make(width: 10, height: 10) { _, _ in TestImages.white })
+        #expect(prepared.pageCount == 1)
+    }
+
+    @Test("Given a very long PDF page, then it is cut at the maximum length and marked as shortened")
+    func longPDFPage() throws {
+        let prepared = try ImagePreparation.prepare(TestImages.pdf(width: 100, height: 3000, pages: 1, blackTop: 10))
+        #expect(prepared.grey.height == ImagePreparation.maximumRows)
+        #expect(prepared.wasShortened)
+        #expect(prepared.grey[192, 10] < 20)  // the top of the page is kept
+    }
 }

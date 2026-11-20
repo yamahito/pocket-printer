@@ -80,4 +80,19 @@ struct PrintComposerTests {
         #expect(controller.job == .finished(.completed))
         #expect(await printer.dataSent == PrintRaster(composer.preview).bytes)
     }
+
+    @Test("Given I share a PDF with several pages, then the sheet says only the first page will print")
+    func multiPagePDFNotice() async {
+        let composer = PrintComposer()
+        await composer.load(TestImages.pdf(width: 200, height: 300, pages: 3, blackTop: 10))
+        #expect(composer.notice == "Page 1 of 3 will print.")
+    }
+
+    @Test("A one-page PDF needs no notice")
+    func singlePagePDF() async {
+        let composer = PrintComposer()
+        await composer.load(TestImages.pdf(width: 200, height: 300, pages: 1, blackTop: 10))
+        #expect(composer.notice == nil)
+        #expect(composer.errorMessage == nil)
+    }
 }

@@ -39,4 +39,24 @@ enum TestImages {
         CGImageDestinationFinalize(destination)
         return data as Data
     }
+
+    /// A PDF whose pages are `width` × `height` points. On page 1 the top `blackTop` points are black;
+    /// later pages are blank.
+    static func pdf(width: Double, height: Double, pages: Int, blackTop: Double) -> Data {
+        let data = NSMutableData()
+        var box = CGRect(x: 0, y: 0, width: width, height: height)
+        let consumer = CGDataConsumer(data: data)!
+        let context = CGContext(consumer: consumer, mediaBox: &box, nil)!
+        for page in 1...pages {
+            context.beginPDFPage(nil)
+            if page == 1 {
+                context.setFillColor(CGColor(gray: 0, alpha: 1))
+                // PDF space counts y from the bottom.
+                context.fill(CGRect(x: 0, y: height - blackTop, width: width, height: blackTop))
+            }
+            context.endPDFPage()
+        }
+        context.closePDF()
+        return data as Data
+    }
 }

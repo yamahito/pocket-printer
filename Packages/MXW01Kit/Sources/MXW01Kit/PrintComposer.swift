@@ -36,8 +36,7 @@ public final class PrintComposer {
                 try ImagePreparation.prepare(data)
             }.value
             source = .image(prepared)
-            notice = prepared.wasShortened
-                ? "This image is longer than 1 metre, so only the top metre will print." : nil
+            notice = Self.notice(for: prepared)
             errorMessage = nil
             updatePreview()
         } catch let error as ImageError {
@@ -45,6 +44,12 @@ public final class PrintComposer {
         } catch {
             errorMessage = ImageError.unreadable.message
         }
+    }
+
+    private static func notice(for prepared: PreparedImage) -> String? {
+        if prepared.pageCount > 1 { return "Page 1 of \(prepared.pageCount) will print." }
+        if prepared.wasShortened { return "This image is longer than 1 metre, so only the top metre will print." }
+        return nil
     }
 
     public func useTestPattern() {
