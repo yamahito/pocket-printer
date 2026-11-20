@@ -10,11 +10,14 @@ A personal iPhone and Apple Vision Pro app for printing to an **MXW01 "cat" ther
 |---|---|---|
 | 1 | Connect and print a test pattern | ✅ Done. Printed on a real MXW01 |
 | 2 | Print an image: scale or centre to 384 px, greyscale, dither (Floyd–Steinberg or threshold) | ✅ Done. A photo and a text sheet printed well |
-| 3 | Share Extension that passes images to the app through an App Group | Not started |
+| 3 | Print straight from the share sheet (one image or a PDF's first page) | ✅ Built and UI-tested in the simulator. To check on the iPhone |
 
 ## What it does
 
-- Prints a photo (from the photo picker) or an image file (from Files). Both only read the image; nothing is saved to Photos.
+- Prints straight from the share sheet: share one photo, screenshot, image or PDF to **Pocket Printer**, adjust the style and darkness if you like, and tap Print. The sheet closes itself a second after the printer finishes. It can't be swiped away while the image is being sent, and it lets go of the printer as soon as it closes.
+- In the app, prints a photo (from the photo picker) or an image or PDF (from Files).
+- Nothing is saved to Photos, and no image is stored anywhere. The app and the share sheet share only the darkness, the style and the remembered printer, through an App Group.
+- PDFs print their first page at the full paper width, and say "Page 1 of N" if there are more.
 - Images wider than 384 pixels are scaled down to fit. Narrower ones keep their size and are centred. Anything over 1 metre long is cut off, with a message.
 - Two print styles: **Photo** (Floyd–Steinberg dithering) and **Text** (a sharp black-or-white threshold).
 - Shows the connection and job status, a preview that matches the print exactly, and a darkness setting.
@@ -26,12 +29,16 @@ A personal iPhone and Apple Vision Pro app for printing to an **MXW01 "cat" ther
 ## Project layout
 
 ```
-PocketPrinter.xcodeproj      One app target for iPhone and Vision Pro
+PocketPrinter.xcodeproj      The app (iPhone and Vision Pro), its share extension, and UI tests
 PocketPrinter/               SwiftUI app (the screen and the app lifecycle)
+ShareExtension/              The share sheet entry point
+ShareExtension-Info.plist    When the share sheet offers Pocket Printer (exactly one image or PDF)
+PocketPrinterUITests/        Shares a photo from Photos in the simulator and checks the print sheet
 Packages/MXW01Kit/
   Sources/MXW01Kit/          Protocol, image packing, print job and connection logic
                              No CoreBluetooth here, so it is fully testable on a Mac
   Sources/MXW01Bluetooth/    The CoreBluetooth adapter, a thin layer over MXW01Kit
+  Sources/PocketPrinterUI/   SwiftUI pieces shared by the app and the share sheet
   Tests/MXW01KitTests/       Tests, including a fake printer that stands in for Bluetooth
 docs/MXW01-protocol.md       How the printer protocol works, and what's confirmed
 BRIEF.md                     The original brief and ways of working
@@ -44,7 +51,7 @@ The app talks to the printer through the `PrinterTransport` protocol. The app us
 You need Xcode 26 with the **iOS** platform installed (**Xcode › Settings › Components**). Install **visionOS** too to run on Vision Pro or its simulator.
 
 1. Open `PocketPrinter.xcodeproj`.
-2. Select the **PocketPrinter** target, open **Signing & Capabilities**, and choose your **Personal Team**. If Xcode says the bundle ID is taken, change it to anything unique.
+2. For both the **PocketPrinter** and **ShareExtension** targets, open **Signing & Capabilities** and choose your **Personal Team**. If Xcode says a bundle ID or the App Group is taken, change `com.yamahito` to something unique everywhere it appears, including the App Group in both `.entitlements` files and `SharedSettings.appGroup`.
 3. Choose your iPhone or Vision Pro as the run destination, then press **⌘R**.
 4. On the device, the first time only: trust the developer certificate in **Settings › General › VPN & Device Management**, and turn on **Developer Mode** if asked.
 
@@ -59,6 +66,12 @@ cd Packages/MXW01Kit && swift test
 ```
 
 You can also run them in Xcode: choose the **MXW01Kit** scheme and press **⌘U**.
+
+The UI test shares a photo from Photos in the iPhone simulator and checks the print sheet appears:
+
+```bash
+xcodebuild test -project PocketPrinter.xcodeproj -scheme PocketPrinterUITests -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -parallel-testing-enabled NO
+```
 
 Tests are named as Given/When/Then scenarios, so the test list reads as the app's behaviour. Development is test-first: each change starts with a failing test.
 
