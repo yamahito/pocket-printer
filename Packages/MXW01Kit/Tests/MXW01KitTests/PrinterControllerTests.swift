@@ -36,7 +36,10 @@ struct PrinterControllerTests {
         await controller.print(raster, intensity: 0x5D)
         #expect(await printer.disconnectCount == 0)
         #expect(controller.connection == .connected)
-        try await Task.sleep(for: .milliseconds(300))
+        // Wait for the timer to fire rather than guessing how long a busy test machine takes.
+        for _ in 0..<500 where controller.connection != .disconnected {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         #expect(await printer.disconnectCount == 1)
         #expect(controller.connection == .disconnected)
     }
