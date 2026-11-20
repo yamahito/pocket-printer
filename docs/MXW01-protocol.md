@@ -51,7 +51,7 @@ The app doesn't check a CRC on notifications. 📗
 | `A1` | Get status | `[00]` | `A1` status 📗 |
 | `A9` | Print request | `[lines lo, lines hi, 30, mode]` | `A9`, where payload[0] = `00` means accepted 📗 |
 | `AD` | Flush (end of data) | `[00]` | None 📗 |
-| `AA` | (notification only) | | The print has physically finished 📗 |
+| `AA` | (notification only) | | The print has physically finished ✅. The real printer sends the payload `00 BC BC`, which means nothing known ❓ |
 
 The 1-bit mode byte is **`00`** in the reference code 📗. PROTOCOL.md's table says `01`.
 
@@ -79,8 +79,8 @@ paper out:     00 00 00 56 0F 00 01 01 3F 0C
 | Payload byte | Meaning |
 |---|---|
 | 0 | State (0 = standby) 📙 |
-| 3 | Battery level, as a percentage (`56` = 86%) 📙. Not yet checked against another battery level |
-| 4 | Temperature 📙 (not used) |
+| 3 | Battery level, as a percentage (`56` = 86%). It changed to `58` (88%) in a later session, so it does track the battery ✅ |
+| 4 | Temperature: 13–14 when idle, rising to 19 straight after an 800-row print ✅ (not used yet) |
 | 6 | `0` = OK, otherwise an error ✅ |
 | 7 | Error code: `1` = no paper ✅. From PROTOCOL.md: `9` = no paper, `4` = overheated, `8` = low battery 📙 |
 | 8–9 | Unknown. They change between replies ❓ |
@@ -88,6 +88,8 @@ paper out:     00 00 00 56 0F 00 01 01 3F 0C
 PROTOCOL.md puts the flag at payload byte 12 and the error at 13. Those positions turn out to count from the start of the **whole packet**, which has a 6-byte header. The reference code reads payload byte 12, so on this firmware it never sees an error.
 
 The reply ends with `00`, not `FF`.
+
+After `AA` (print complete), the printer also sends an `A1` status reply that nobody asked for. ✅ The app discards any stale reply before asking for status, so this does no harm.
 
 If a reply is too short to hold the error flag, the app carries on printing, as the reference code does. If the printer reports a problem, the app sends no image data.
 
@@ -97,7 +99,7 @@ If a reply is too short to hold the error flag, the app carries on printing, as 
 2. Send `A2` (intensity), then wait 100 ms.
 3. Send `A1`, then wait up to 7 s for the status reply. Stop if the printer reports a problem.
 4. Send `A9` with the line count, then wait up to 7 s. Stop unless the reply is `00`.
-5. Send the image to `AE03` in writes of at most 48 bytes (one row), 15 ms apart, and smaller if the link needs it. ✅ The real printer allows only **20 bytes per write** (the Bluetooth LE minimum), so the app asks CoreBluetooth for the maximum and splits rows to fit. Before each write, it also waits for CoreBluetooth's write-ready signal.
+5. Send the image to `AE03` in writes of at most 48 bytes (one row), 15 ms apart, and smaller if the link needs it. ✅ The real printer allows **20 bytes per write** straight after connecting, and **182** once setup has finished. The app asks CoreBluetooth for the maximum just before sending, and splits rows if they don't fit. Before each write, it also waits for CoreBluetooth's write-ready signal.
 6. Send `AD`, then wait 100 ms.
 7. Wait for `AA`. The time allowed is 15 s plus one second per 15 lines. If `AA` never arrives, the job is reported as "sent, not confirmed" rather than failed.
 
