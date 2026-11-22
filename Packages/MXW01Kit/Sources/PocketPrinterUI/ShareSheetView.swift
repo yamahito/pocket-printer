@@ -36,6 +36,7 @@ public struct ShareSheetView: View {
                     Picker("Style", selection: $flow.mode) {
                         ForEach(DitherMode.allCases, id: \.self) { Text($0.label) }
                     }
+                    Toggle("Turn Landscape to Fit", isOn: rotate)
                     Slider(value: intensity, in: Darkness.sliderRange, step: 1) {
                         Text("Darkness")
                     }
@@ -77,6 +78,11 @@ public struct ShareSheetView: View {
 
     private var isFinished: Bool {
         if case .finished = flow.printer.job { true } else { false }
+    }
+
+    private var rotate: Binding<Bool> {
+        Binding(get: { flow.composer.rotatesLandscape },
+                set: { rotates in Task { await flow.setRotatesLandscape(rotates) } })
     }
 
     private var intensity: Binding<Double> {

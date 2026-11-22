@@ -7,10 +7,14 @@ import UniformTypeIdentifiers
 struct ContentView: View {
     let printer: PrinterController
     // Darkness and style live in the App Group, so the share sheet uses the same ones.
-    @State private var composer = PrintComposer(mode: SharedSettings.appGroupSettings().ditherMode)
+    @State private var composer = PrintComposer(
+        mode: SharedSettings.appGroupSettings().ditherMode,
+        rotatesLandscape: SharedSettings.appGroupSettings().rotateLandscape)
     @AppStorage("intensity", store: UserDefaults(suiteName: SharedSettings.appGroup)) private var intensity = 0x5D
     @AppStorage("ditherMode", store: UserDefaults(suiteName: SharedSettings.appGroup))
     private var savedMode = DitherMode.floydSteinberg.rawValue
+    @AppStorage("rotateLandscape", store: UserDefaults(suiteName: SharedSettings.appGroup))
+    private var rotateLandscape = true
     @State private var photoItem: PhotosPickerItem?
     @State private var showingFileImporter = false
 
@@ -60,6 +64,7 @@ struct ContentView: View {
                         Picker("Style", selection: $composer.mode) {
                             ForEach(DitherMode.allCases, id: \.self) { Text($0.label) }
                         }
+                        Toggle("Turn Landscape to Fit", isOn: $rotateLandscape)
                     }
                 }
 
@@ -109,6 +114,10 @@ struct ContentView: View {
         }
         .onChange(of: composer.mode) { _, mode in
             savedMode = mode.rawValue
+        }
+        .onChange(of: rotateLandscape) { _, rotate in
+            // Also follows a change made in the share sheet.
+            if rotate != composer.rotatesLandscape { Task { await composer.setRotatesLandscape(rotate) } }
         }
         .onChange(of: savedMode) { _, saved in
             // The share sheet may have changed the style.

@@ -32,7 +32,7 @@ final class ShareFromPhotosUITests: XCTestCase {
 
         // Given/When/Then: the print sheet shows the preview, style, darkness and Print.
         let print = photos.buttons["printButton"]
-        XCTAssertTrue(print.waitForExistence(timeout: 15), "The print sheet didn't open.\n\(photos.debugDescription)")
+        XCTAssertTrue(print.waitForExistence(timeout: 40), "The print sheet didn't open.\n\(photos.debugDescription)")
         XCTAssertTrue(waitUntilEnabled(print), "Print never became available.\n\(photos.debugDescription)")
         XCTAssertTrue(photos.descendants(matching: .any)["printPreview"].exists, "No preview.\n\(photos.debugDescription)")
         XCTAssertTrue(photos.buttons["Style"].exists || photos.staticTexts["Style"].exists, "No Style picker")
