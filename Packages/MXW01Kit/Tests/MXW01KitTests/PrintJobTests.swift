@@ -25,6 +25,13 @@ struct PrintJobTests {
         #expect(await printer.writes.last == .command(Command.flush.bytes))
     }
 
+    @Test("The printer is only sent darkness from 1 to 100, the range a real MXW01 responds to",
+          arguments: [(UInt8(0), UInt8(1)), (1, 1), (20, 20), (100, 100), (101, 100), (255, 100)])
+    func darknessIsKeptInRange(darkness: (asked: UInt8, sent: UInt8)) async throws {
+        _ = try await run(intensity: darkness.asked)
+        #expect(await printer.writes.first == .command(Command.setIntensity(darkness.sent).bytes))
+    }
+
     @Test("The print request carries the padded line count")
     func printRequestLineCount() async throws {
         _ = try await run()

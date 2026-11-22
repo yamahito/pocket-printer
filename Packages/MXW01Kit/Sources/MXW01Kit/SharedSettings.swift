@@ -27,7 +27,7 @@ public final class SharedSettings: PrinterMemory {
     }
 
     public var intensity: UInt8 {
-        get { (defaults.object(forKey: Key.intensity) as? Int).map { UInt8(clamping: $0) } ?? 0x5D }
+        get { (defaults.object(forKey: Key.intensity) as? Int).map(Darkness.clamped) ?? 0x5D }
         set { defaults.set(Int(newValue), forKey: Key.intensity) }
     }
 

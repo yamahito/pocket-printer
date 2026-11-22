@@ -43,11 +43,11 @@ struct ShareSheetFlowTests {
         settings.intensity = 0x42
         let flow = makeFlow()
         #expect(flow.intensity == 0x42)
-        flow.intensity = 0x70
-        #expect(settings.intensity == 0x70)
+        flow.intensity = 0x40
+        #expect(settings.intensity == 0x40)
         await flow.load(photo)
         await flow.print()
-        #expect(await printer.writes.first == .command(Command.setIntensity(0x70).bytes))
+        #expect(await printer.writes.first == .command(Command.setIntensity(0x40).bytes))
     }
 
     @Test("Given I tap Print, then it prints with the saved darkness, shows Printed, and the sheet closes itself")

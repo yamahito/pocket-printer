@@ -72,7 +72,7 @@ public struct PrintJob: Sendable {
     }
 
     public func run(on transport: some PrinterTransport, inbox: NotificationInbox) async throws -> PrintOutcome {
-        try await send(.setIntensity(intensity), on: transport)
+        try await send(.setIntensity(Darkness.clamped(Int(intensity))), on: transport)
         try await pause(timings.afterIntensity)
 
         // Wait for standby: straight after switching on, the printer refuses jobs for a moment.

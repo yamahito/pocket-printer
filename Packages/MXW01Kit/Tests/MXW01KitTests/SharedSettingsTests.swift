@@ -16,13 +16,25 @@ struct SharedSettingsTests {
         #expect(settings.lastPrinter == nil)
     }
 
+    @Test("A darkness saved outside 1–100, as earlier versions allowed, comes back within it",
+          arguments: [(0, UInt8(1)), (255, UInt8(100)), (150, UInt8(100)), (40, UInt8(40))])
+    func savedDarknessIsKeptInRange(saved: (stored: Int, read: UInt8)) {
+        store.set(saved.stored, forKey: "intensity")
+        #expect(SharedSettings(defaults: store).intensity == saved.read)
+    }
+
+    @Test("The darkness range is 1 to 100")
+    func darknessRange() {
+        #expect(Darkness.range == 1...100)
+    }
+
     @Test("Given I change darkness and style in the app, then the share sheet uses the new values")
     func appToShareSheet() {
         let app = SharedSettings(defaults: store)
-        app.intensity = 120
+        app.intensity = 60
         app.ditherMode = .threshold
         let shareSheet = SharedSettings(defaults: store)
-        #expect(shareSheet.intensity == 120)
+        #expect(shareSheet.intensity == 60)
         #expect(shareSheet.ditherMode == .threshold)
     }
 
