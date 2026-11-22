@@ -60,4 +60,12 @@ struct SharedSettingsTests {
         #expect(!stored.isEmpty)
         #expect(stored.isSubset(of: SharedSettings.keys))
     }
+
+    @Test("Rotate starts on, and switching it off in the app switches it off in the share sheet")
+    func rotateSetting() {
+        let app = SharedSettings(defaults: store)
+        #expect(app.rotateLandscape)
+        app.rotateLandscape = false
+        #expect(!SharedSettings(defaults: store).rotateLandscape)
+    }
 }

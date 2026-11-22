@@ -19,10 +19,20 @@ public final class PrintComposer {
     /// Why the last chosen file couldn't be used.
     public private(set) var errorMessage: String?
     public private(set) var isLoading = false
+    /// Turn landscape pictures so their long side runs along the paper.
+    public private(set) var rotatesLandscape: Bool
+    /// The chosen file, kept in memory only, so it can be prepared again if Rotate changes.
+    private var chosenData: Data?
 
-    public init(mode: DitherMode = .floydSteinberg) {
+    public init(mode: DitherMode = .floydSteinberg, rotatesLandscape: Bool = false) {
         self.mode = mode
+        self.rotatesLandscape = rotatesLandscape
         preview = TestPattern.make()
+    }
+
+    public func setRotatesLandscape(_ rotates: Bool) async {
+        rotatesLandscape = rotates
+        if case .image = source, let chosenData { await load(chosenData) }
     }
 
     public var raster: PrintRaster { PrintRaster(preview) }
@@ -32,10 +42,12 @@ public final class PrintComposer {
         defer { isLoading = false }
         do {
             // Decoding and scaling happen off the main thread.
+            let rotate = rotatesLandscape
             let prepared = try await Task.detached(priority: .userInitiated) {
-                try ImagePreparation.prepare(data)
+                try ImagePreparation.prepare(data, rotateLandscape: rotate)
             }.value
             source = .image(prepared)
+            chosenData = data
             notice = Self.notice(for: prepared)
             errorMessage = nil
             updatePreview()
@@ -54,6 +66,7 @@ public final class PrintComposer {
 
     public func useTestPattern() {
         source = .testPattern
+        chosenData = nil
         notice = nil
         errorMessage = nil
         updatePreview()

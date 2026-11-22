@@ -18,7 +18,7 @@ public final class ShareSheetFlow {
         self.printer = printer
         self.settings = settings
         self.closeDelay = closeDelay
-        composer = PrintComposer(mode: settings.ditherMode)
+        composer = PrintComposer(mode: settings.ditherMode, rotatesLandscape: settings.rotateLandscape)
         intensity = settings.intensity
     }
 
@@ -33,6 +33,11 @@ public final class ShareSheetFlow {
             composer.mode = newValue
             settings.ditherMode = newValue
         }
+    }
+
+    public func setRotatesLandscape(_ rotates: Bool) async {
+        settings.rotateLandscape = rotates
+        await composer.setRotatesLandscape(rotates)
     }
 
     /// False while image data is being sent, so a half-sent job can't be abandoned.

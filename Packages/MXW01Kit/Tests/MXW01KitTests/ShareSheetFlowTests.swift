@@ -26,7 +26,8 @@ struct ShareSheetFlowTests {
         settings.ditherMode = .threshold
         let flow = makeFlow()
         await flow.load(photo)
-        let grey = try ImagePreparation.prepare(photo).grey
+        // Rotate is on by default, so the landscape sample photo is turned.
+        let grey = try ImagePreparation.prepare(photo, rotateLandscape: true).grey
         #expect(flow.composer.preview == MonochromeImage(grey, mode: .threshold))
     }
 
@@ -107,5 +108,15 @@ struct ShareSheetFlowTests {
         await job.value
         #expect(flow.printer.job == .idle)
         #expect(await printer.connectRequests.count == 1)
+    }
+
+    @Test("The sheet uses the saved Rotate setting, and changing it there saves it for the app")
+    func rotateInSheet() async {
+        settings.rotateLandscape = false
+        let flow = makeFlow()
+        #expect(!flow.composer.rotatesLandscape)
+        await flow.setRotatesLandscape(true)
+        #expect(flow.composer.rotatesLandscape)
+        #expect(settings.rotateLandscape)
     }
 }

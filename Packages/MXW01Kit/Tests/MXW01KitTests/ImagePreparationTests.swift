@@ -127,4 +127,53 @@ struct ImagePreparationTests {
         #expect(prepared.wasShortened)
         #expect(prepared.grey[192, 10] < 20)  // the top of the page is kept
     }
+
+    // MARK: Rotating landscape pictures
+
+    /// 800 × 400 with the top quarter black: after a clockwise turn, the right quarter is black.
+    let landscape = TestImages.make(width: 800, height: 400) { _, y in y < 100 ? TestImages.black : TestImages.white }
+
+    @Test("Given a landscape picture and Rotate is on, then it turns clockwise so its long side runs along the paper")
+    func rotatesLandscape() throws {
+        let grey = try ImagePreparation.prepare(landscape, rotateLandscape: true).grey
+        #expect(grey.width == 384)
+        #expect(grey.height == 768)
+        #expect(grey[370, 384] < 20)   // the picture's top is now along the right-hand edge
+        #expect(grey[20, 384] > 235)
+    }
+
+    @Test("Portrait and square pictures are never rotated", arguments: [(200, 400), (300, 300)])
+    func portraitAndSquareStay(size: (width: Int, height: Int)) throws {
+        let data = TestImages.make(width: size.width, height: size.height) { _, y in y < 20 ? TestImages.black : TestImages.white }
+        let grey = try ImagePreparation.prepare(data, rotateLandscape: true).grey
+        #expect(grey.height == size.height)
+        #expect(grey[192, 5] < 20)                 // top still black
+        #expect(grey[192, size.height - 5] > 235) // bottom still white
+    }
+
+    @Test("With Rotate off, a landscape picture prints as it is")
+    func rotateOff() throws {
+        let grey = try ImagePreparation.prepare(landscape, rotateLandscape: false).grey
+        #expect(grey.height == 192)
+        #expect(grey[192, 10] < 20)
+    }
+
+    @Test("Given a landscape PDF page and Rotate is on, then it is turned too")
+    func rotatesLandscapePDF() throws {
+        // 300 × 100 points, top 20 points black. Turned, the 100-point side fills 384 px (× 3.84).
+        let pdf = TestImages.pdf(width: 300, height: 100, pages: 1, blackTop: 20)
+        let grey = try ImagePreparation.prepare(pdf, rotateLandscape: true).grey
+        #expect(grey.width == 384)
+        #expect(grey.height == 1152)
+        #expect(grey[375, 576] < 20)
+        #expect(grey[100, 576] > 235)
+    }
+
+    @Test("Given a turned picture longer than 1 metre, then it is still cut there and marked as shortened")
+    func rotatedStillCut() throws {
+        let banner = TestImages.make(width: 9000, height: 100) { _, _ in TestImages.white }
+        let prepared = try ImagePreparation.prepare(banner, rotateLandscape: true)
+        #expect(prepared.grey.height == ImagePreparation.maximumRows)
+        #expect(prepared.wasShortened)
+    }
 }

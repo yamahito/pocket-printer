@@ -95,4 +95,22 @@ struct PrintComposerTests {
         #expect(composer.notice == nil)
         #expect(composer.errorMessage == nil)
     }
+
+    @Test("Given Rotate is on, when I choose a landscape picture, then the preview shows it turned")
+    func previewIsTurned() async {
+        let landscape = TestImages.make(width: 800, height: 400) { _, _ in TestImages.white }
+        let composer = PrintComposer(rotatesLandscape: true)
+        await composer.load(landscape)
+        #expect(composer.preview.height == 768)
+    }
+
+    @Test("Given a landscape picture is chosen, when I switch Rotate off, then the preview shows it unturned")
+    func switchingRotateOff() async {
+        let landscape = TestImages.make(width: 800, height: 400) { _, _ in TestImages.white }
+        let composer = PrintComposer(rotatesLandscape: true)
+        await composer.load(landscape)
+        await composer.setRotatesLandscape(false)
+        #expect(!composer.rotatesLandscape)
+        #expect(composer.preview.height == 192)
+    }
 }

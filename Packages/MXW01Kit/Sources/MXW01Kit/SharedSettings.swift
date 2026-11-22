@@ -10,10 +10,11 @@ public final class SharedSettings: PrinterMemory {
         static let intensity = "intensity"
         static let ditherMode = "ditherMode"
         static let lastPrinter = "lastPrinterID"
+        static let rotateLandscape = "rotateLandscape"
     }
 
     /// Every key this class writes.
-    static let keys: Set<String> = [Key.intensity, Key.ditherMode, Key.lastPrinter]
+    static let keys: Set<String> = [Key.intensity, Key.ditherMode, Key.lastPrinter, Key.rotateLandscape]
 
     private let defaults: UserDefaults
 
@@ -34,6 +35,12 @@ public final class SharedSettings: PrinterMemory {
     public var ditherMode: DitherMode {
         get { defaults.string(forKey: Key.ditherMode).flatMap(DitherMode.init(rawValue:)) ?? .floydSteinberg }
         set { defaults.set(newValue.rawValue, forKey: Key.ditherMode) }
+    }
+
+    /// Turn landscape pictures to fit the paper. On unless switched off.
+    public var rotateLandscape: Bool {
+        get { defaults.object(forKey: Key.rotateLandscape) as? Bool ?? true }
+        set { defaults.set(newValue, forKey: Key.rotateLandscape) }
     }
 
     public var lastPrinter: PrinterID? {

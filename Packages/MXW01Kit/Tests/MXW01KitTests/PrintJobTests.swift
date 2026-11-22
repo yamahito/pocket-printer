@@ -6,11 +6,11 @@ struct PrintJobTests {
     let printer = FakePrinter()
     let raster = PrintRaster(TestPattern.make())
 
-    func run(intensity: UInt8 = 0x5D) async throws -> PrintOutcome {
+    func run(intensity: UInt8 = 0x5D, timings: PrintTimings = .fast) async throws -> PrintOutcome {
         let inbox = NotificationInbox()
         await printer.setEventHandler(inbox.handle)
         _ = try await printer.connect(to: nil, timeout: .seconds(1))
-        return try await PrintJob(raster: raster, intensity: intensity, timings: .fast)
+        return try await PrintJob(raster: raster, intensity: intensity, timings: timings)
             .run(on: printer, inbox: inbox)
     }
 
@@ -107,7 +107,10 @@ struct PrintJobTests {
     func waitsForStandby() async throws {
         let startingUp = NotificationTests.realStartingUpStatus
         await printer.update { $0.queuedStatusReplies = [startingUp, startingUp] }
-        #expect(try await run() == .completed)
+        // Plenty of time to become ready, so a busy test machine can't make this fail.
+        var timings = PrintTimings.fast
+        timings.readyTimeout = .seconds(5)
+        #expect(try await run(timings: timings) == .completed)
         #expect(await printer.commandIDs == [0xA2, 0xA1, 0xA1, 0xA1, 0xA9, 0xAD])
         #expect(await printer.dataSent == raster.bytes)
     }

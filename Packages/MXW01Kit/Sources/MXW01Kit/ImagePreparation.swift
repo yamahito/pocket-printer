@@ -23,6 +23,8 @@ public struct PreparedImage: Equatable, Sendable {
 
 /// Turns an image file into a 384-wide greyscale image.
 ///
+/// With `rotateLandscape`, a picture wider than it is tall is first turned a quarter turn clockwise
+/// (its top runs along the right-hand edge of the paper), so it prints larger along the roll.
 /// Wider images are scaled down to 384 pixels; narrower ones keep their size and are centred on white.
 /// Large photos are decoded at a reduced size, so the full-resolution image is never held in memory.
 public enum ImagePreparation {
@@ -30,9 +32,9 @@ public enum ImagePreparation {
     public static let maximumRows = 8000
     static let width = MonochromeImage.width
 
-    public static func prepare(_ data: Data) throws(ImageError) -> PreparedImage {
+    public static func prepare(_ data: Data, rotateLandscape: Bool = false) throws(ImageError) -> PreparedImage {
         if data.starts(with: Array("%PDF".utf8)) {
-            return try preparePDF(data)
+            return try preparePDF(data, rotateLandscape: rotateLandscape)
         }
         guard let source = CGImageSourceCreateWithData(data as CFData, nil),
               CGImageSourceGetCount(source) > 0,
@@ -47,19 +49,41 @@ public enum ImagePreparation {
             swap(&sourceWidth, &sourceHeight)
         }
 
+        let turned = rotateLandscape && sourceWidth > sourceHeight
+        // The picture's size as it will lie on the paper.
+        let (printWidth, printHeight) = turned ? (sourceHeight, sourceWidth) : (sourceWidth, sourceHeight)
+
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true,
             kCGImageSourceCreateThumbnailWithTransform: true,
             kCGImageSourceShouldCacheImmediately: true,
-            kCGImageSourceThumbnailMaxPixelSize: decodeSize(width: sourceWidth, height: sourceHeight),
+            kCGImageSourceThumbnailMaxPixelSize: decodeSize(width: printWidth, height: printHeight),
         ]
         guard let decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) else {
             throw .unreadable
         }
 
-        let drawWidth = min(sourceWidth, width)
-        let fullHeight = max(1, Int((Double(sourceHeight) * Double(drawWidth) / Double(sourceWidth)).rounded()))
-        return render(decoded, drawWidth: drawWidth, fullHeight: fullHeight)
+        let drawWidth = min(printWidth, width)
+        let fullHeight = max(1, Int((Double(printHeight) * Double(drawWidth) / Double(printWidth)).rounded()))
+        let rows = min(fullHeight, maximumRows)
+        let left = (width - drawWidth) / 2
+        let grey = renderCanvas(rows: rows) { context in
+            context.interpolationQuality = .high
+            // CoreGraphics counts y from the bottom; put the picture's box at the top of the canvas.
+            context.translateBy(x: CGFloat(left), y: CGFloat(rows - fullHeight))
+            let box = CGSize(width: drawWidth, height: fullHeight)
+            if turned { turnClockwise(context, box: box) }
+            let upright = turned ? CGSize(width: box.height, height: box.width) : box
+            context.draw(decoded, in: CGRect(origin: .zero, size: upright))
+        }
+        return PreparedImage(grey: grey, wasShortened: fullHeight > maximumRows)
+    }
+
+    /// Sets up `context` so that drawing an upright picture into (0, 0, box.height, box.width)
+    /// fills `box` turned a quarter turn clockwise: the picture's top lands on the right.
+    private static func turnClockwise(_ context: CGContext, box: CGSize) {
+        context.translateBy(x: 0, y: box.height)
+        context.rotate(by: -.pi / 2)
     }
 
     /// The longest side to decode at: just over what a 384-wide print needs, never more than the original.
@@ -70,7 +94,7 @@ public enum ImagePreparation {
     }
 
     /// Renders the first page of a PDF at the full print width (PDFs are vector, so they scale up cleanly).
-    private static func preparePDF(_ data: Data) throws(ImageError) -> PreparedImage {
+    private static func preparePDF(_ data: Data, rotateLandscape: Bool) throws(ImageError) -> PreparedImage {
         guard let provider = CGDataProvider(data: data as CFData),
               let document = CGPDFDocument(provider),
               document.numberOfPages > 0,
@@ -83,12 +107,15 @@ public enum ImagePreparation {
         let pageHeight = quarterTurned ? box.width : box.height
         guard pageWidth > 0, pageHeight > 0 else { throw .unreadable }
 
-        let scale = Double(width) / pageWidth
-        let fullHeight = max(1, Int((pageHeight * scale).rounded()))
+        let turned = rotateLandscape && pageWidth > pageHeight
+        let (printWidth, printHeight) = turned ? (pageHeight, pageWidth) : (pageWidth, pageHeight)
+        let scale = Double(width) / printWidth
+        let fullHeight = max(1, Int((printHeight * scale).rounded()))
         let rows = min(fullHeight, maximumRows)
         let grey = renderCanvas(rows: rows) { context in
             // Align the top of the page with the top of the canvas, then scale up to 384 wide.
             context.translateBy(x: 0, y: CGFloat(rows - fullHeight))
+            if turned { turnClockwise(context, box: CGSize(width: width, height: fullHeight)) }
             context.scaleBy(x: scale, y: scale)
             // Handles the page's own rotation and crop-box offset at its natural size.
             context.concatenate(page.getDrawingTransform(
@@ -97,17 +124,6 @@ public enum ImagePreparation {
             context.drawPDFPage(page)
         }
         return PreparedImage(grey: grey, wasShortened: fullHeight > maximumRows, pageCount: document.numberOfPages)
-    }
-
-    private static func render(_ image: CGImage, drawWidth: Int, fullHeight: Int) -> PreparedImage {
-        let rows = min(fullHeight, maximumRows)
-        let left = (width - drawWidth) / 2
-        let grey = renderCanvas(rows: rows) { context in
-            context.interpolationQuality = .high
-            // CoreGraphics counts y from the bottom; align the image's top with the top of the canvas.
-            context.draw(image, in: CGRect(x: left, y: rows - fullHeight, width: drawWidth, height: fullHeight))
-        }
-        return PreparedImage(grey: grey, wasShortened: fullHeight > maximumRows)
     }
 
     /// Draws onto a white 384-wide canvas and converts the result to greyscale.
