@@ -36,12 +36,12 @@ public struct ShareSheetView: View {
                     Picker("Style", selection: $flow.mode) {
                         ForEach(DitherMode.allCases, id: \.self) { Text($0.label) }
                     }
-                    Slider(value: intensity, in: 0...255, step: 1) {
+                    Slider(value: intensity, in: Darkness.sliderRange, step: 1) {
                         Text("Darkness")
                     }
                     LabeledContent("Darkness", value: "\(flow.intensity)")
                 } footer: {
-                    Text("93 is the usual darkness. Higher is darker but slower and hotter.")
+                    Text(Darkness.explanation)
                 }
 
                 Section {
@@ -80,6 +80,6 @@ public struct ShareSheetView: View {
     }
 
     private var intensity: Binding<Double> {
-        Binding(get: { Double(flow.intensity) }, set: { flow.intensity = UInt8($0) })
+        Binding(get: { Double(flow.intensity) }, set: { flow.intensity = Darkness.clamped(Int($0)) })
     }
 }

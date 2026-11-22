@@ -64,20 +64,20 @@ struct ContentView: View {
                 }
 
                 Section {
-                    Slider(value: intensityBinding, in: 0...255, step: 1) {
+                    Slider(value: intensityBinding, in: Darkness.sliderRange, step: 1) {
                         Text("Darkness")
                     }
-                    LabeledContent("Darkness", value: "\(intensity)")
+                    LabeledContent("Darkness", value: "\(Darkness.clamped(intensity))")
                 } header: {
                     Text("Darkness")
                 } footer: {
-                    Text("93 is the usual setting. Higher is darker but slower and hotter.")
+                    Text(Darkness.explanation)
                 }
 
                 Section {
                     Button {
                         let raster = composer.raster
-                        Task { await printer.print(raster, intensity: UInt8(intensity)) }
+                        Task { await printer.print(raster, intensity: Darkness.clamped(intensity)) }
                     } label: {
                         Label(composer.source == .testPattern ? "Print Test Pattern" : "Print",
                               systemImage: "printer")
@@ -117,7 +117,8 @@ struct ContentView: View {
     }
 
     private var intensityBinding: Binding<Double> {
-        Binding(get: { Double(intensity) }, set: { intensity = Int($0) })
+        // Shows a value saved by an older version (up to 255) as the nearest one the printer responds to.
+        Binding(get: { Double(Darkness.clamped(intensity)) }, set: { intensity = Int(Darkness.clamped(Int($0))) })
     }
 }
 

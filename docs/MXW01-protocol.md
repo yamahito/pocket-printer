@@ -47,7 +47,7 @@ The app doesn't check a CRC on notifications. 📗
 
 | ID | Name | Payload | Reply |
 |---|---|---|---|
-| `A2` | Set intensity | `[level]`, default `0x5D` | None 📗 |
+| `A2` | Set intensity | `[level]`, default `0x5D`. ✅ Only 1–100 has an effect: 20 is pale grey and 100 solid black. 0 and 255 both print as dark as 100 | None 📗 |
 | `A1` | Get status | `[00]` | `A1` status 📗 |
 | `A9` | Print request | `[lines lo, lines hi, 30, mode]` | `A9`, where payload[0] = `00` means accepted 📗 |
 | `AD` | Flush (end of data) | `[00]` | None 📗 |
