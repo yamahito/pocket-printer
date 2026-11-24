@@ -20,7 +20,7 @@ public final class ShareSheetFlow {
         self.printer = printer
         self.settings = settings
         self.closeDelay = closeDelay
-        composer = PrintComposer(mode: settings.ditherMode, rotatesLandscape: settings.rotateLandscape)
+        composer = PrintComposer(mode: settings.ditherMode, tone: settings.tone, rotatesLandscape: settings.rotateLandscape)
         intensity = settings.intensity
     }
 
@@ -34,6 +34,15 @@ public final class ShareSheetFlow {
         set {
             composer.mode = newValue
             settings.ditherMode = newValue
+        }
+    }
+
+    /// Brightness and contrast for this and later prints, in the app too.
+    public var tone: Tone {
+        get { composer.tone }
+        set {
+            composer.tone = newValue
+            settings.tone = newValue
         }
     }
 

@@ -13,6 +13,8 @@ public final class PrintComposer {
 
     public private(set) var source: Source = .testPattern
     public var mode: DitherMode { didSet { updatePreview() } }
+    /// Brightness and contrast, for pictures but not the test pattern.
+    public var tone: Tone { didSet { if tone != oldValue { updatePreview() } } }
     public private(set) var preview: MonochromeImage
     /// Something worth knowing about the chosen image, such as it being cut short.
     public private(set) var notice: String?
@@ -33,8 +35,9 @@ public final class PrintComposer {
     /// Counts requests, so that only the newest one changes the preview.
     private var request = 0
 
-    public init(mode: DitherMode = .floydSteinberg, rotatesLandscape: Bool = false) {
+    public init(mode: DitherMode = .floydSteinberg, tone: Tone = Tone(), rotatesLandscape: Bool = false) {
         self.mode = mode
+        self.tone = tone
         self.rotatesLandscape = rotatesLandscape
         preview = TestPattern.make()
     }
@@ -108,7 +111,7 @@ public final class PrintComposer {
     private func updatePreview() {
         switch source {
         case .testPattern: preview = TestPattern.make()
-        case .image(let prepared): preview = MonochromeImage(prepared.grey, mode: mode)
+        case .image(let prepared): preview = MonochromeImage(tone.apply(to: prepared.grey), mode: mode)
         }
     }
 }
