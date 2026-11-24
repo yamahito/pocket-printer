@@ -11,7 +11,7 @@ The code wins wherever the two disagree.
 **Confidence:**
 - ✅ Confirmed on the real printer.
 - 📗 Taken from the working reference code.
-- 📘 From [CatPrinterBLE](https://github.com/MaikelChan/CatPrinterBLE), which prints with it, but untested on ours.
+- 📘 From [CatPrinterBLE](https://github.com/MaikelChan/CatPrinterBLE), which prints with it.
 - 📙 From PROTOCOL.md only.
 - ❓ Unknown.
 
@@ -52,9 +52,9 @@ The app doesn't check a CRC on notifications. 📗
 | `A1` | Get status | `[00]` | `A1` status 📗 |
 | `A9` | Print request | `[lines lo, lines hi, 30, mode]` | `A9`, where payload[0] = `00` means accepted 📗 |
 | `AD` | Flush (end of data) | `[00]` | None 📗 |
-| `AA` | (notification only) | | The print has physically finished ✅. The real printer sends the payload `00 BC BC`, which means nothing known ❓ |
+| `AA` | (notification only) | | The print has physically finished ✅. The real printer has sent the payloads `00 BC BC` and `00 2A 2A`, which mean nothing known ❓ |
 
-The 1-bit mode byte is **`00`** in the reference code 📗. PROTOCOL.md's table says `01`. Greyscale is **`02`** 📘.
+The 1-bit mode byte is **`00`** in the reference code 📗. PROTOCOL.md's table says `01`. Greyscale is **`02`** ✅.
 
 Also documented but not used: `AB` battery, `B1` version, `B0` print type, `A7` query count, and `AC` cancel 📙. The meaning of `A3`, `AE`, `B2` and `B3` is unknown ❓.
 
@@ -79,7 +79,7 @@ paper out:     00 00 00 56 0F 00 01 01 3F 0C
 
 | Payload byte | Meaning |
 |---|---|
-| 0 | State: `0` = standby ✅. It was `5` just after switching on, when the printer refused a print request with `01` ✅. PROTOCOL.md says `1` = printing 📙. The app waits for `0` before printing |
+| 0 | State: `0` = standby ✅. It was `5` just after switching on, when the printer refused a print request with `01` ✅. It was `1` in a status reply during a print, as PROTOCOL.md says ✅. The app waits for `0` before printing |
 | 3 | Battery level, as a percentage (`56` = 86%). It changed to `58` (88%) in a later session, so it does track the battery ✅ |
 | 4 | Temperature: 13–14 when idle, rising to 19 straight after an 800-row print ✅ (not used yet) |
 | 6 | `0` = OK, otherwise an error ✅ |
@@ -114,11 +114,16 @@ If a reply is too short to hold the error flag, the app carries on printing, as 
 
 ## Greyscale rows
 
-- 16 shades: 4 bits per pixel, 192 bytes per row. 📘
-- White = `0`, black = `15`. 📘
-- The left pixel of each pair is the **high** half of the byte. 📘
+Printed on a real MXW01 on 2026-11-24: one 470-row strip, darkness 100.
+
+- The printer accepts mode `02` (`A9` reply `00`), prints it and sends `AA`. ✅
+- 4 bits per pixel, 192 bytes per row, white = `0`, black = `15`. ✅
+- The left pixel of each pair is the **high** half of the byte. ✅ The strip's lines that cross pairs match those that don't.
 - Padded to 90 rows with white, like 1-bit images. This is our assumption ❓
-- The sending pace (15 ms between writes) is the 1-bit one. ❓
+- 15 ms between 96-byte writes printed the whole strip in order ✅. Whether a different pace prints more evenly is untested ❓
+- Shades are far from even. Roughly, from one photo of the strip (a guide, not a calibration): 0–5 print nothing visible, 6 is barely there, 7–10 are nearly the same pale grey, 11–13 darken steeply, and 14–15 are dark.
+- The same shade printed darker towards the bottom of the bars: 13 reflected about 62% of the paper's brightness in the top third and 30% in the bottom third. The likely cause is the head warming up ❓
+- Lines 1 pixel wide and 4 pixels apart nearly vanish. 2-pixel lines and 1-pixel diagonals print clearly. The cause is unknown ❓
 - [bleh](https://github.com/igna503/bleh) uses the same format, but parts of it are ported from CatPrinterBLE, so it isn't independent confirmation.
 
 The app's greyscale test strip is for checking all of this on paper. In its row of lines, the middle and right groups match unless pixel pairs are swapped.
