@@ -40,10 +40,17 @@ public struct ShareSheetView: View {
                     Picker("Style", selection: $flow.mode) {
                         ForEach(DitherMode.allCases, id: \.self) { Text($0.label) }
                     }
+                    .accessibilityIdentifier("stylePicker")
                     Toggle("Turn Landscape to Fit", isOn: rotate)
+                }
+
+                Section { ToneControls(tone: $flow.tone) }
+
+                Section {
                     Slider(value: intensity, in: Darkness.sliderRange, step: 1) {
                         Text("Darkness")
                     }
+                    .accessibilityIdentifier("darknessSlider")
                     LabeledContent("Darkness", value: "\(flow.intensity)")
                 } footer: {
                     Text(Darkness.explanation)

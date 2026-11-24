@@ -6,13 +6,16 @@ import UniformTypeIdentifiers
 
 struct ContentView: View {
     let printer: PrinterController
-    // Darkness and style live in the App Group, so the share sheet uses the same ones.
+    // Darkness, style, brightness and contrast live in the App Group, so the share sheet uses the same ones.
     @State private var composer = PrintComposer(
         mode: SharedSettings.appGroupSettings().ditherMode,
+        tone: SharedSettings.appGroupSettings().tone,
         rotatesLandscape: SharedSettings.appGroupSettings().rotateLandscape)
     @AppStorage("intensity", store: UserDefaults(suiteName: SharedSettings.appGroup)) private var intensity = 0x5D
     @AppStorage("ditherMode", store: UserDefaults(suiteName: SharedSettings.appGroup))
     private var savedMode = DitherMode.floydSteinberg.rawValue
+    @AppStorage("brightness", store: UserDefaults(suiteName: SharedSettings.appGroup)) private var brightness = 0
+    @AppStorage("contrast", store: UserDefaults(suiteName: SharedSettings.appGroup)) private var contrast = 0
     @AppStorage("rotateLandscape", store: UserDefaults(suiteName: SharedSettings.appGroup))
     private var rotateLandscape = true
     @State private var photoItem: PhotosPickerItem?
@@ -40,6 +43,14 @@ struct ContentView: View {
                     } label: {
                         Label("Choose File", systemImage: "folder")
                     }
+                    if composer.source != .comparison {
+                        Button {
+                            composer.useComparisonPicture()
+                        } label: {
+                            Label("Use Comparison Picture", systemImage: "circle.lefthalf.filled")
+                        }
+                        .accessibilityIdentifier("useComparison")
+                    }
                     if composer.source != .testPattern {
                         Button {
                             composer.useTestPattern()
@@ -63,7 +74,13 @@ struct ContentView: View {
                         Picker("Style", selection: $composer.mode) {
                             ForEach(DitherMode.allCases, id: \.self) { Text($0.label) }
                         }
+                        .accessibilityIdentifier("stylePicker")
+                    }
+                    if composer.hasChosenPicture {
                         Toggle("Turn Landscape to Fit", isOn: $rotateLandscape)
+                    }
+                    if composer.source != .testPattern {
+                        ToneControls(tone: toneBinding)
                     }
                 }
 
@@ -71,6 +88,7 @@ struct ContentView: View {
                     Slider(value: intensityBinding, in: Darkness.sliderRange, step: 1) {
                         Text("Darkness")
                     }
+                    .accessibilityIdentifier("darknessSlider")
                     LabeledContent("Darkness", value: "\(Darkness.clamped(intensity))")
                 } header: {
                     Text("Darkness")
@@ -115,10 +133,22 @@ struct ContentView: View {
             // Also follows a change made in the share sheet.
             if rotate != composer.rotatesLandscape { Task { await composer.setRotatesLandscape(rotate) } }
         }
+        .onChange(of: [brightness, contrast]) { _, _ in
+            // The share sheet may have changed them.
+            composer.tone = Tone(brightness: brightness, contrast: contrast)
+        }
         .onChange(of: savedMode) { _, saved in
             // The share sheet may have changed the style.
             if let mode = DitherMode(rawValue: saved), mode != composer.mode { composer.mode = mode }
         }
+    }
+
+    private var toneBinding: Binding<Tone> {
+        Binding(get: { composer.tone }, set: { tone in
+            composer.tone = tone
+            brightness = tone.brightness
+            contrast = tone.contrast
+        })
     }
 
     private var intensityBinding: Binding<Double> {

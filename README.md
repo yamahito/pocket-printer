@@ -16,11 +16,13 @@ A personal iPhone and Apple Vision Pro app for printing to an **MXW01 "cat" ther
 
 - Prints straight from the share sheet: share one photo, screenshot, image or PDF to **Pocket Printer**, adjust the style and darkness if you like, and tap Print. The sheet closes itself a second after the printer finishes. It can't be swiped away while the image is being sent, and it lets go of the printer as soon as it closes.
 - In the app, prints a photo (from the photo picker) or an image or PDF (from Files).
-- Nothing is saved to Photos, and no image is stored anywhere. The app and the share sheet share only the darkness, the style and the saved printers, through an App Group.
+- Nothing is saved to Photos, and no image is stored anywhere. The app and the share sheet share only the darkness, the style, brightness and contrast, the landscape setting and the saved printers, through an App Group.
 - PDFs print their first page at the full paper width, and say "Page 1 of N" if there are more.
 - Images wider than 384 pixels are scaled down to fit. Narrower ones keep their size and are centred. Anything over 1 metre long is cut off, with a message.
 - Turns landscape pictures and PDF pages to run along the paper. **Turn Landscape to Fit** switches this off, and the Rotate button on the preview turns just the current picture.
-- Two print styles: **Photo** (Floyd–Steinberg dithering) and **Text** (a sharp black-or-white threshold).
+- Four print styles: **Photo** (Floyd–Steinberg dithering, the default), **Crisp** (Atkinson dithering: cleaner light areas, more solid dark ones), **Pattern** (Bayer dithering, a regular texture) and **Text** (a sharp black-or-white threshold).
+- **Brightness** and **Contrast**, from -100 to 100, applied before the picture is turned into dots. Blank paper stays blank and solid black stays solid. Contrast alone makes no difference in Text, as it bends the tones around the same mid-grey that Text cuts at.
+- **Use Comparison Picture** shows a gradient and a ball and block in the chosen style, labelled with the style, brightness and contrast. Print it once per style to compare them on paper.
 - Shows the connection and job status, a preview that matches the print exactly, and a darkness setting from 1 (pale grey) to 100 (solid black). Darkness is how hot the print head runs, so it shows on paper, not in the preview.
 - Saves several printers, with names. **Printers** finds those nearby (closest first), and Identify prints a strip with a printer's name. Printing goes only to the active printer, which the app and share sheet share; the sheet lets you switch. With none saved, the first printer found is saved. Printer identifiers differ between devices, so each device keeps its own list.
 - Lets go of the printer after 10 seconds idle, or as soon as the app goes to the background, so another device can use it.

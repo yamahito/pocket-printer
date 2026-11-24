@@ -4,7 +4,7 @@ import MXW01Kit
 
 /// Pretend printers for UI tests: the simulator has no Bluetooth.
 /// Launch with `-demoPrinters` to start with none saved, `-demoTwoSaved` to start with two,
-/// or `-demoReset` to clear them.
+/// or `-demoReset` to clear them and the style, brightness and contrast.
 enum DemoPrinters {
     @MainActor
     static func controller() -> PrinterController? {
@@ -16,6 +16,11 @@ enum DemoPrinters {
         if arguments.contains("-demoTwoSaved") {
             book.add(DemoTransport.far, name: "Study")
             book.add(DemoTransport.near, name: "Kitchen")
+        }
+        if arguments.contains("-demoReset") {
+            let settings = SharedSettings(defaults: defaults)
+            settings.ditherMode = .floydSteinberg
+            settings.tone = Tone()
         }
         return PrinterController(
             transport: DemoTransport(), book: book, findDuration: .seconds(1))
