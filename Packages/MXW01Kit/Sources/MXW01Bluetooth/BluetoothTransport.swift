@@ -88,6 +88,7 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
                 return true
             }
             if !foundKnownPrinter {
+                if printer != nil, await onQueue({ self.wanted == nil }) { throw ConnectionError.printerNotFound }
                 do {
                     try await run(.scan, timeout: seconds, timeoutError: ConnectionError.printerNotFound) {
                         self.central?.scanForPeripherals(withServices: nil)

@@ -17,6 +17,10 @@ public struct ShareSheetView: View {
     public var body: some View {
         NavigationStack {
             Form {
+                if flow.printers.active != nil {
+                    Section { PrintingToRow(printer: flow.printer) }
+                }
+
                 Section {
                     if hasImage {
                         PicturePreview(composer: flow.composer)

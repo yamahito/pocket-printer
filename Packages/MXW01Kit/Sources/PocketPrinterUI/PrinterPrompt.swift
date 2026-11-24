@@ -12,7 +12,7 @@ private struct PrinterPromptModifier: ViewModifier {
     let printer: PrinterController
 
     func body(content: Content) -> some View {
-        content.alert(printer.prompt?.title ?? "", isPresented: isShowing, presenting: printer.prompt) { prompt in
+        content.alert(printer.promptTitle ?? "", isPresented: isShowing, presenting: printer.prompt) { prompt in
             switch prompt {
             case .switchOn:
                 Button("Cancel", role: .cancel) {}

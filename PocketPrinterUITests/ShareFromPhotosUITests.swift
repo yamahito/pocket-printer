@@ -9,8 +9,15 @@ final class ShareFromPhotosUITests: XCTestCase {
     func testSharingOnePhotoOpensThePrintSheet() throws {
         continueAfterFailure = false
         // The app (and so its share extension) is installed before Photos is opened.
-        XCUIApplication().launch()
-        XCUIApplication().terminate()
+        let app = XCUIApplication()
+        app.launchArguments = ["-demoTwoSaved"]
+        app.launch()
+        app.terminate()
+        addTeardownBlock { @MainActor in
+            app.launchArguments = ["-demoReset"]
+            app.launch()
+            app.terminate()
+        }
         photos.launch()
         dismissPhotosWelcome()
 
@@ -41,11 +48,20 @@ final class ShareFromPhotosUITests: XCTestCase {
         XCTAssertTrue(print.isHittable, "Print should be reachable without scrolling, however tall the picture")
         XCTAssertTrue(photos.descendants(matching: .any)["printPreview"].exists, "No preview.\n\(photos.debugDescription)")
         XCTAssertTrue(photos.buttons["Style"].exists || photos.staticTexts["Style"].exists, "No Style picker")
-        XCTAssertTrue(photos.sliders.firstMatch.exists, "No darkness slider")
         let screenshot = XCTAttachment(screenshot: photos.screenshot())
         screenshot.name = "Print sheet"
         screenshot.lifetime = .keepAlways
         add(screenshot)
+
+        // It says which printer is active, and lets me switch.
+        let printingTo = photos.buttons["printingTo"]
+        XCTAssertTrue(printingTo.exists, "No printer choice.\n\(photos.debugDescription)")
+        XCTAssertTrue("\(printingTo.label) \(printingTo.value ?? "")".contains("Kitchen"), printingTo.debugDescription)
+        printingTo.tap()
+        photos.buttons["Study"].tap()
+        let switched = NSPredicate(format: "label CONTAINS 'Study' OR value CONTAINS 'Study'")
+        let follows = expectation(for: switched, evaluatedWith: printingTo)
+        XCTAssertEqual(XCTWaiter.wait(for: [follows], timeout: 5), .completed, printingTo.debugDescription)
 
         // Rotate turns this picture: the preview swaps between tall and wide.
         let preview = photos.descendants(matching: .any)["printPreview"]
@@ -59,6 +75,16 @@ final class ShareFromPhotosUITests: XCTestCase {
         turned.name = "Turned"
         turned.lifetime = .keepAlways
         add(turned)
+
+        // Darkness is below the picture: scroll to it. Print stays in reach.
+        let slider = photos.sliders.firstMatch
+        for _ in 0..<3 where !(slider.exists && slider.isHittable) { photos.swipeUp() }
+        XCTAssertTrue(slider.exists && slider.isHittable, "No darkness slider.\n\(photos.debugDescription)")
+        XCTAssertTrue(print.isHittable)
+        let scrolled = XCTAttachment(screenshot: photos.screenshot())
+        scrolled.name = "Scrolled"
+        scrolled.lifetime = .keepAlways
+        add(scrolled)
 
         // Cancel closes the sheet without printing.
         photos.buttons["Cancel"].tap()

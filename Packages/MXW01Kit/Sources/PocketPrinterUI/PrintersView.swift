@@ -1,0 +1,181 @@
+import MXW01Kit
+import SwiftUI
+
+/// The saved printers, and finding more.
+public struct PrintersView: View {
+    let printer: PrinterController
+    let intensity: UInt8
+    @State private var naming: Naming?
+    @State private var typedName = ""
+    @State private var removing: SavedPrinter?
+
+    private enum Naming {
+        case adding(PrinterID), renaming(PrinterID)
+    }
+
+    /// `intensity` is the darkness used for Identify.
+    public init(printer: PrinterController, intensity: UInt8) {
+        self.printer = printer
+        self.intensity = intensity
+    }
+
+    private var book: PrinterBook { printer.book }
+
+    public var body: some View {
+        Form {
+            Section {
+                ForEach(book.printers) { saved in savedRow(saved) }
+            } header: {
+                Text("My printers")
+            } footer: {
+                Text(book.printers.isEmpty
+                     ? "None yet. Find one below, or just print: the first printer found is saved."
+                     : "Printing goes only to the ticked printer.")
+            }
+
+            Section {
+                Button {
+                    Task { await printer.find() }
+                } label: {
+                    HStack {
+                        Label("Find Printers", systemImage: "magnifyingglass")
+                        Spacer()
+                        if printer.isFinding { ProgressView() }
+                    }
+                }
+                .disabled(printer.isBusy)
+                .accessibilityIdentifier("findPrinters")
+                ForEach(printer.found) { found in foundRow(found) }
+            } header: {
+                Text("Nearby")
+            } footer: {
+                if let error = printer.findError {
+                    Text(PrintError.connection(error).message).foregroundStyle(.red)
+                } else {
+                    Text("Closest first. A printer in use by another device can't be found. Identify prints a short strip with the printer's name.")
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom) { JobStatusBar(printer: printer) }
+        .navigationTitle("Printers")
+        #if !os(macOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .alert(namingTitle, isPresented: isNaming) {
+            TextField("Name", text: $typedName)
+            Button("Cancel", role: .cancel) {}
+            Button("Save", action: saveName)
+        }
+        .confirmationDialog("Remove \(removing?.name ?? "")?", isPresented: isRemoving, titleVisibility: .visible) {
+            Button("Remove", role: .destructive) {
+                if let removing { book.remove(removing.id) }
+            }
+        }
+    }
+
+    private func savedRow(_ saved: SavedPrinter) -> some View {
+        HStack {
+            Button {
+                book.activate(saved.id)
+            } label: {
+                HStack {
+                    Image(systemName: "checkmark")
+                        .opacity(saved.id == book.active?.id ? 1 : 0)
+                        .accessibilityHidden(true)
+                    Text(saved.name).foregroundStyle(.primary)
+                    Spacer()
+                }
+                .contentShape(.rect)
+            }
+            .accessibilityAddTraits(saved.id == book.active?.id ? .isSelected : [])
+            Menu {
+                Button("Identify", systemImage: "printer") { identify(saved.id, saved.name) }
+                    .disabled(printer.isBusy)
+                Button("Rename", systemImage: "pencil") {
+                    typedName = saved.name
+                    naming = .renaming(saved.id)
+                }
+                Button("Remove", systemImage: "trash", role: .destructive) { removing = saved }
+            } label: {
+                Label("Options for \(saved.name)", systemImage: "ellipsis.circle")
+                    .labelStyle(.iconOnly)
+                    .frame(minWidth: 44, minHeight: 32)
+            }
+        }
+        .buttonStyle(.borderless)
+    }
+
+    private func foundRow(_ found: DiscoveredPrinter) -> some View {
+        let saved = book.printer(found.id)
+        let name = saved?.name ?? found.label
+        return HStack {
+            VStack(alignment: .leading) {
+                Text(name)
+                Text(found.signal.map { "Signal \($0) dBm" } ?? "Signal unknown")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Identify") { identify(found.id, name) }
+                .disabled(printer.isBusy)
+            if saved != nil {
+                Text("Added").foregroundStyle(.secondary)
+            } else {
+                Button("Add") {
+                    typedName = book.suggestedName
+                    naming = .adding(found.id)
+                }
+            }
+        }
+        .buttonStyle(.bordered)
+    }
+
+    private func identify(_ id: PrinterID, _ name: String) {
+        Task { await printer.identify(id, name: name, intensity: intensity) }
+    }
+
+    private var namingTitle: String {
+        if case .renaming = naming { "Rename printer" } else { "Name this printer" }
+    }
+
+    private func saveName() {
+        switch naming {
+        case .adding(let id): book.add(id, name: typedName)
+        case .renaming(let id): book.rename(id, to: typedName)
+        case nil: break
+        }
+    }
+
+    private var isNaming: Binding<Bool> {
+        Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })
+    }
+
+    private var isRemoving: Binding<Bool> {
+        Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })
+    }
+}
+
+/// Says where printing will go, with a menu to switch when there is a choice.
+public struct PrintingToRow: View {
+    let printer: PrinterController
+
+    public init(printer: PrinterController) {
+        self.printer = printer
+    }
+
+    public var body: some View {
+        let book = printer.book
+        if let active = book.active {
+            if book.printers.count > 1 {
+                Picker("Printing to", selection: Binding(get: { active.id }, set: { book.activate($0) })) {
+                    ForEach(book.printers) { Text($0.name).tag($0.id) }
+                }
+                .disabled(printer.isBusy)
+                .accessibilityIdentifier("printingTo")
+            } else {
+                LabeledContent("Printing to", value: active.name)
+                    .accessibilityIdentifier("printingTo")
+            }
+        }
+    }
+}

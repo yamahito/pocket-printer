@@ -11,7 +11,7 @@ import UniformTypeIdentifiers
 final class ShareViewController: UIViewController {
     private lazy var flow: ShareSheetFlow = {
         let settings = SharedSettings.appGroupSettings()
-        let printer = PrinterController(transport: BluetoothPrinterTransport(), memory: settings)
+        let printer = PrinterController(transport: BluetoothPrinterTransport(), book: settings.printers)
         return ShareSheetFlow(printer: printer, settings: settings)
     }()
     private var isClosing = false

@@ -22,6 +22,12 @@ struct ContentView: View {
         NavigationStack {
             Form {
                 Section("Printer") {
+                    NavigationLink {
+                        PrintersView(printer: printer, intensity: Darkness.clamped(intensity))
+                    } label: {
+                        LabeledContent("Printing to", value: printer.book.active?.name ?? "First one found")
+                    }
+                    .accessibilityIdentifier("printersLink")
                     LabeledContent("Connection", value: printer.connection.label)
                 }
 
@@ -122,18 +128,15 @@ struct ContentView: View {
 }
 
 #Preview {
-    ContentView(printer: PrinterController(transport: PreviewTransport(), memory: PreviewMemory()))
+    ContentView(printer: PrinterController(transport: PreviewTransport(), book: PrinterBook(defaults: UserDefaults(suiteName: "preview")!)))
 }
 
 private final class PreviewTransport: PrinterTransport {
     func setEventHandler(_ handler: @escaping @Sendable (TransportEvent) -> Void) async {}
     func connect(to printer: PrinterID?, timeout: Duration) async throws(ConnectionError) -> PrinterID { throw .printerNotFound }
+    func findPrinters(for duration: Duration) async throws(ConnectionError) -> [DiscoveredPrinter] { [] }
     func writeCommand(_ bytes: [UInt8]) async throws(TransportError) {}
     func writeData(_ bytes: [UInt8]) async throws(TransportError) {}
     func maximumWriteLength() async -> Int { 20 }
     func disconnect() async {}
-}
-
-private final class PreviewMemory: PrinterMemory {
-    var lastPrinter: PrinterID?
 }

@@ -11,19 +11,10 @@ extension PrinterController.Connection {
 }
 
 extension PrinterController.Prompt {
-    public var title: String {
-        switch self {
-        case .switchOn: "Switch on your printer"
-        case .unreachable: "Couldn't reach the printer"
-        case .bluetooth(.bluetoothOff): "Bluetooth is off"
-        case .bluetooth: "Bluetooth isn't available"
-        }
-    }
-
     public var message: String {
         switch self {
         case .switchOn:
-            "Pocket Printer can't find your MXW01. Switch it on, or disconnect it from your other device. Printing will start as soon as it's found."
+            "Pocket Printer can't reach it. Switch it on, or disconnect it from your other device. Printing will start as soon as it's found."
         case .unreachable:
             "Check the printer is switched on, charged, nearby, and not connected to another device."
         case .bluetooth(let error):

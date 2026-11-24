@@ -4,9 +4,7 @@ import SwiftUI
 
 @main
 struct PocketPrinterApp: App {
-    @State private var printer = PrinterController(
-        transport: BluetoothPrinterTransport(),
-        memory: SharedSettings.appGroupSettings())
+    @State private var printer = makeController()
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -17,7 +15,18 @@ struct PocketPrinterApp: App {
             // Free the printer for other devices as soon as we're not in front.
             if phase == .background {
                 Task { await printer.enteredBackground() }
+            } else if phase == .active {
+                // The share sheet may have switched printer.
+                printer.book.reload()
             }
         }
+    }
+
+    private static func makeController() -> PrinterController {
+        #if DEBUG && targetEnvironment(simulator)
+        if let demo = DemoPrinters.controller() { return demo }
+        #endif
+        return PrinterController(
+            transport: BluetoothPrinterTransport(), book: SharedSettings.appGroupSettings().printers)
     }
 }
