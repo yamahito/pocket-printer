@@ -9,7 +9,8 @@ Not agreed or designed yet. Scenarios come first, as usual.
   - Bayer (ordered) dithering, for a regular pattern
   - A brightness and contrast adjustment, as 1-bit prints can be heavy in the mid-tones
   - A test picture for comparing styles on paper: the ball-and-block one in commit `1c86a2a` (`ComparisonPrint.picture`)
-- Distribution without reinstalling, including to family: TestFlight or the App Store
+- Distribution without reinstalling, including to family: TestFlight first, the App Store maybe later. See [APP-STORE.md](APP-STORE.md)
+- A demo printer with on-screen paper, for App Review and for trying without a printer. Draft scenarios in [DEMO-MODE.md](DEMO-MODE.md)
 - Open source the repository? (author email in the history, licence and credits to settle first)
 
 ## Tried and dropped
