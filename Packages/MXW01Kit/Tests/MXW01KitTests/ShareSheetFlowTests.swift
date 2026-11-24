@@ -11,7 +11,7 @@ struct ShareSheetFlowTests {
 
     func makeFlow(retryDelay: Duration = .milliseconds(5)) -> ShareSheetFlow {
         let controller = PrinterController(
-            transport: printer, memory: settings, timings: .fast,
+            transport: printer, book: settings.printers, timings: .fast,
             idleTimeout: .seconds(60), retryDelay: retryDelay, maxConnectAttempts: 3)
         return ShareSheetFlow(printer: controller, settings: settings, closeDelay: .milliseconds(20))
     }
@@ -118,5 +118,18 @@ struct ShareSheetFlowTests {
         await flow.setRotatesLandscape(true)
         #expect(flow.composer.rotatesLandscape)
         #expect(settings.rotateLandscape)
+    }
+
+    @Test("Given two saved printers, when I switch in the sheet, then it prints there and the app follows")
+    func switchInSheet() async {
+        settings.printers.add(PrinterID("study"), name: "Study")
+        settings.printers.add(PrinterID("kitchen"), name: "Kitchen")
+        let flow = makeFlow()
+        #expect(flow.printers.active?.name == "Kitchen")
+        flow.printers.activate(PrinterID("study"))
+        await flow.load(photo)
+        await flow.print()
+        #expect(await printer.connectRequests == [PrinterID("study")])
+        #expect(settings.printers.active?.name == "Study")
     }
 }

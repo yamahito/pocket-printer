@@ -15,7 +15,7 @@ struct PrinterPromptTests {
 
     func makeController(retryDelay: Duration = .milliseconds(5)) -> PrinterController {
         PrinterController(
-            transport: printer, memory: InMemoryPrinterMemory(), timings: .fast,
+            transport: printer, book: .forTests(), timings: .fast,
             idleTimeout: .seconds(60), retryDelay: retryDelay, maxConnectAttempts: 3,
             firstConnectTimeout: .seconds(4), connectTimeout: .seconds(8))
     }

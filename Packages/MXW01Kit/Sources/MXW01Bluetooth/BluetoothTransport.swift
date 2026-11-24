@@ -9,6 +9,10 @@ private extension Collection<UInt8> {
     var hex: String { map { String(format: "%02X", $0) }.joined(separator: " ") }
 }
 
+private extension Duration {
+    var inSeconds: Double { Double(components.seconds) + Double(components.attoseconds) / 1e18 }
+}
+
 /// The real link to an MXW01 over Bluetooth LE.
 ///
 /// All CoreBluetooth state lives on one serial queue. Each async method hops onto that queue and
@@ -40,6 +44,12 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
     private var data: CBCharacteristic?
     private var handler: (@Sendable (TransportEvent) -> Void)?
     private var disconnectRequested = false
+    /// The only printer a connect may use; nil accepts the first MXW01 seen.
+    private var wanted: UUID?
+    /// Sightings, while finding printers.
+    private var scan: PrinterScan?
+    /// Held so that a printer just found can be connected to.
+    private var seen: [UUID: CBPeripheral] = [:]
 
     private var pendingStep: Step?
     private var pendingContinuation: CheckedContinuation<Void, Error>?
@@ -65,20 +75,15 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
     }
 
     public func connect(to printer: PrinterID?, timeout: Duration) async throws(ConnectionError) -> PrinterID {
-        let seconds = Double(timeout.components.seconds) + Double(timeout.components.attoseconds) / 1e18
+        let seconds = timeout.inSeconds
         do {
-            try await run(.powerOn, timeout: timeouts.powerOn, timeoutError: ConnectionError.bluetoothOff) {
-                if self.central == nil {
-                    // Creating the manager triggers the Bluetooth permission prompt on first use.
-                    self.central = CBCentralManager(delegate: self, queue: self.queue)
-                } else {
-                    self.evaluate(self.central!.state)
-                }
-            }
+            try await powerOn()
 
             let foundKnownPrinter = await onQueue { () -> Bool in
-                guard let printer, let uuid = UUID(uuidString: printer.rawValue),
-                      let known = self.central?.retrievePeripherals(withIdentifiers: [uuid]).first else { return false }
+                self.wanted = printer.flatMap { UUID(uuidString: $0.rawValue) }
+                guard let uuid = self.wanted,
+                      let known = self.seen[uuid] ?? self.central?.retrievePeripherals(withIdentifiers: [uuid]).first
+                else { return false }
                 self.peripheral = known
                 return true
             }
@@ -132,6 +137,38 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
             throw error
         } catch {
             throw .printerUnavailable
+        }
+    }
+
+    public func findPrinters(for duration: Duration) async throws(ConnectionError) -> [DiscoveredPrinter] {
+        do {
+            try await powerOn()
+        } catch let error as ConnectionError {
+            throw error
+        } catch {
+            throw .bluetoothOff
+        }
+        await onQueue {
+            self.scan = PrinterScan()
+            // Repeated sightings keep the signal strength up to date.
+            self.central?.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
+        }
+        try? await Task.sleep(for: duration)
+        return await onQueue {
+            self.central?.stopScan()
+            defer { self.scan = nil }
+            return self.scan?.results ?? []
+        }
+    }
+
+    private func powerOn() async throws {
+        try await run(.powerOn, timeout: timeouts.powerOn, timeoutError: ConnectionError.bluetoothOff) {
+            if self.central == nil {
+                // Creating the manager triggers the Bluetooth permission prompt on first use.
+                self.central = CBCentralManager(delegate: self, queue: self.queue)
+            } else {
+                self.evaluate(self.central!.state)
+            }
         }
     }
 
@@ -266,6 +303,13 @@ extension BluetoothPrinterTransport: CBCentralManagerDelegate {
         let advertisedServices = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []
         let name = peripheral.name ?? advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? ""
         guard name.contains(Self.advertisedName) || advertisedServices.contains(where: Self.serviceUUIDs.contains) else { return }
+        if scan != nil {
+            scan?.saw(PrinterID(peripheral.identifier.uuidString), signal: RSSI.intValue)
+            seen[peripheral.identifier] = peripheral
+            return
+        }
+        // Never settle for another printer that happens to be closer.
+        guard wanted == nil || wanted == peripheral.identifier else { return }
         central.stopScan()
         self.peripheral = peripheral
         finish(.scan)

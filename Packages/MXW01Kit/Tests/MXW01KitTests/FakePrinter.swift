@@ -1,3 +1,4 @@
+import Foundation
 @testable import MXW01Kit
 
 /// Stands in for a real MXW01 over Bluetooth. Replies the way the protocol notes describe,
@@ -20,6 +21,9 @@ actor FakePrinter: PrinterTransport {
         var maximumWriteLength = 512
         /// Makes each image data write take this long, to observe a job mid-send.
         var dataWriteDelay: Duration?
+        var nearby: [DiscoveredPrinter] = []
+        var findError: ConnectionError?
+        var findDelay: Duration?
     }
     private var behaviour = Behaviour()
 
@@ -66,6 +70,12 @@ actor FakePrinter: PrinterTransport {
         return id
     }
 
+    func findPrinters(for duration: Duration) async throws(ConnectionError) -> [DiscoveredPrinter] {
+        if let delay = behaviour.findDelay { try? await Task.sleep(for: delay) }
+        if let error = behaviour.findError { throw error }
+        return behaviour.nearby.sorted { ($0.signal ?? -999) > ($1.signal ?? -999) }
+    }
+
     func writeCommand(_ bytes: [UInt8]) throws(TransportError) {
         guard isConnected else { throw .disconnected }
         writes.append(.command(bytes))
@@ -103,8 +113,9 @@ actor FakePrinter: PrinterTransport {
     }
 }
 
-/// Remembers the last printer in memory instead of UserDefaults.
-final class InMemoryPrinterMemory: PrinterMemory {
-    var lastPrinter: PrinterID?
-    init(_ printer: PrinterID? = nil) { lastPrinter = printer }
+extension PrinterBook {
+    /// A book of its own, kept apart from every other test's.
+    static func forTests() -> PrinterBook {
+        PrinterBook(defaults: UserDefaults(suiteName: "test.\(UUID().uuidString)")!)
+    }
 }

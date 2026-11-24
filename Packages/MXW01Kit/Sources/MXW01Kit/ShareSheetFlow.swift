@@ -11,6 +11,8 @@ public final class ShareSheetFlow {
     /// Set once a print has finished and the short pause has passed; the sheet should then close.
     public private(set) var shouldClose = false
 
+    public var printers: PrinterBook { settings.printers }
+
     private let settings: SharedSettings
     private let closeDelay: Duration
 

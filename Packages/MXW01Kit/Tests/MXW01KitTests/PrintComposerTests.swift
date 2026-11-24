@@ -73,7 +73,7 @@ struct PrintComposerTests {
     @Test("Given I've chosen an image, when I tap Print, then exactly the previewed image is sent to the printer")
     func printsTheChosenImage() async {
         let printer = FakePrinter()
-        let controller = PrinterController(transport: printer, memory: InMemoryPrinterMemory(), timings: .fast)
+        let controller = PrinterController(transport: printer, book: .forTests(), timings: .fast)
         let composer = PrintComposer()
         await composer.load(gradient)
         await controller.print(composer.raster, intensity: 0x5D)

@@ -5,12 +5,12 @@ import Testing
 @Suite("Printer connection and jobs")
 struct PrinterControllerTests {
     let printer = FakePrinter()
-    let memory = InMemoryPrinterMemory()
+    let book = PrinterBook.forTests()
     let raster = PrintRaster(TestPattern.make())
 
     func makeController(idleTimeout: Duration = .seconds(60)) -> PrinterController {
         PrinterController(
-            transport: printer, memory: memory, timings: .fast,
+            transport: printer, book: book, timings: .fast,
             idleTimeout: idleTimeout, retryDelay: .milliseconds(5), maxConnectAttempts: 3)
     }
 
@@ -19,12 +19,12 @@ struct PrinterControllerTests {
         let controller = makeController()
         await controller.print(raster, intensity: 0x5D)
         #expect(controller.job == .finished(.completed))
-        #expect(memory.lastPrinter == PrinterID("fake-printer"))
+        #expect(book.active?.id == PrinterID("fake-printer"))
     }
 
     @Test("Given a printer was used before, when I tap Print, then the app reconnects to that printer")
     func reconnectToRemembered() async {
-        memory.lastPrinter = PrinterID("kitchen-printer")
+        book.add(PrinterID("kitchen-printer"), name: "Kitchen")
         let controller = makeController()
         await controller.print(raster, intensity: 0x5D)
         #expect(await printer.connectRequests == [PrinterID("kitchen-printer")])

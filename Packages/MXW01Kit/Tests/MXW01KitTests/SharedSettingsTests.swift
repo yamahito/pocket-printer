@@ -13,7 +13,7 @@ struct SharedSettingsTests {
         let settings = SharedSettings(defaults: store)
         #expect(settings.intensity == 0x5D)
         #expect(settings.ditherMode == .floydSteinberg)
-        #expect(settings.lastPrinter == nil)
+        #expect(settings.printers.active == nil)
     }
 
     @Test("A darkness saved outside 1–100, as earlier versions allowed, comes back within it",
@@ -41,10 +41,10 @@ struct SharedSettingsTests {
     @Test("Given the share sheet has printed, then the app reconnects to the same printer")
     func rememberedPrinterIsShared() async {
         let shareSheet = SharedSettings(defaults: store)
-        let controller = PrinterController(transport: FakePrinter(), memory: shareSheet, timings: .fast)
+        let controller = PrinterController(transport: FakePrinter(), book: shareSheet.printers, timings: .fast)
         await controller.print(PrintRaster(TestPattern.make()), intensity: 0x5D)
         let app = SharedSettings(defaults: store)
-        #expect(app.lastPrinter == PrinterID("fake-printer"))
+        #expect(app.printers.active?.id == PrinterID("fake-printer"))
     }
 
     @Test("Only settings are stored in the shared container, never image data")
@@ -54,7 +54,7 @@ struct SharedSettingsTests {
         settings.ditherMode = .threshold
         let composer = PrintComposer(mode: settings.ditherMode)
         await composer.load(TestImages.make(width: 50, height: 50) { _, _ in TestImages.black })
-        let controller = PrinterController(transport: FakePrinter(), memory: settings, timings: .fast)
+        let controller = PrinterController(transport: FakePrinter(), book: settings.printers, timings: .fast)
         await controller.print(composer.raster, intensity: settings.intensity)
         let stored = Set(store.persistentDomain(forName: suiteName)?.keys ?? [:].keys)
         #expect(!stored.isEmpty)

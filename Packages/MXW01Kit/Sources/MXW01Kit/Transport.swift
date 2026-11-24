@@ -29,9 +29,11 @@ public enum TransportEvent: Equatable, Sendable {
 public protocol PrinterTransport: AnyObject, Sendable {
     /// Receives notifications from AE02 and unexpected disconnections.
     func setEventHandler(_ handler: @escaping @Sendable (TransportEvent) -> Void) async
-    /// Connects to `printer`, or to the first MXW01 found if `nil`, giving up after `timeout`.
+    /// Connects to `printer` and no other, or to the first MXW01 found if `nil`, giving up after `timeout`.
     /// Returns the printer connected to.
     func connect(to printer: PrinterID?, timeout: Duration) async throws(ConnectionError) -> PrinterID
+    /// Looks for nearby printers for `duration` and returns them, closest first.
+    func findPrinters(for duration: Duration) async throws(ConnectionError) -> [DiscoveredPrinter]
     /// Writes to the control characteristic (AE01).
     func writeCommand(_ bytes: [UInt8]) async throws(TransportError)
     /// Writes to the data characteristic (AE03).
@@ -39,10 +41,4 @@ public protocol PrinterTransport: AnyObject, Sendable {
     /// The most bytes one write can carry on the current connection.
     func maximumWriteLength() async -> Int
     func disconnect() async
-}
-
-/// Remembers the last printer used.
-@MainActor
-public protocol PrinterMemory: AnyObject {
-    var lastPrinter: PrinterID? { get set }
 }

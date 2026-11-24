@@ -1,7 +1,7 @@
 import Foundation
 import Observation
 
-/// Owns the printer connection: reconnects to the remembered printer for each job, retries while
+/// Owns the printer connection: connects to the active printer for each job, retries while
 /// the printer is busy, and lets go of it after an idle timeout or when the app goes to the background.
 @MainActor
 @Observable
@@ -45,8 +45,37 @@ public final class PrinterController {
         }
     }
 
+    /// Names the printer the dialogue is about.
+    public var promptTitle: String? {
+        let name = targetName ?? "your printer"
+        switch prompt {
+        case nil: return nil
+        case .switchOn: return "Switch on \(name)"
+        case .unreachable: return "Couldn't reach \(name)"
+        case .bluetooth(.bluetoothOff): return "Bluetooth is off"
+        case .bluetooth: return "Bluetooth isn't available"
+        }
+    }
+
+    /// The printers seen by the last `find()`, closest first.
+    public private(set) var found: [DiscoveredPrinter] = []
+    public private(set) var isFinding = false
+    public private(set) var findError: ConnectionError?
+
+    public let book: PrinterBook
+
+    /// One job: where it goes (the active printer if `printer` is nil) and what it prints.
+    private struct Request {
+        var raster: PrintRaster
+        var intensity: UInt8
+        var printer: (id: PrinterID, name: String)?
+    }
+
+    private var targetName: String?
+    /// The printer we are connected to, so a switch is noticed.
+    @ObservationIgnored private var connectedPrinter: PrinterID?
     private let transport: any PrinterTransport
-    private let memory: any PrinterMemory
+    private let findDuration: Duration
     private let timings: PrintTimings
     private let idleTimeout: Duration
     private let retryDelay: Duration
@@ -57,20 +86,22 @@ public final class PrinterController {
     private var eventHandlerInstalled = false
     @ObservationIgnored private var idleTask: Task<Void, Never>?
     @ObservationIgnored private var connectTask: Task<Bool, Never>?
-    @ObservationIgnored private var lastRequest: (raster: PrintRaster, intensity: UInt8)?
+    @ObservationIgnored private var lastRequest: Request?
 
     public init(
         transport: any PrinterTransport,
-        memory: any PrinterMemory,
+        book: PrinterBook,
         timings: PrintTimings = .standard,
         idleTimeout: Duration = .seconds(10),
         retryDelay: Duration = .seconds(3),
         maxConnectAttempts: Int = 5,
         firstConnectTimeout: Duration = .seconds(4),
-        connectTimeout: Duration = .seconds(8)
+        connectTimeout: Duration = .seconds(8),
+        findDuration: Duration = .seconds(5)
     ) {
         self.transport = transport
-        self.memory = memory
+        self.book = book
+        self.findDuration = findDuration
         self.timings = timings
         self.idleTimeout = idleTimeout
         self.retryDelay = retryDelay
@@ -82,17 +113,51 @@ public final class PrinterController {
     public var isBusy: Bool {
         switch job {
         case .printing, .waitingForPrinter: true
-        default: connection == .connecting
+        default: isFinding || connection == .connecting
         }
     }
 
     public func print(_ raster: PrintRaster, intensity: UInt8) async {
-        lastRequest = (raster, intensity)
+        await perform(Request(raster: raster, intensity: intensity))
+    }
+
+    /// Prints a short strip with `name` on one printer, without making it the active one.
+    public func identify(_ id: PrinterID, name: String, intensity: UInt8) async {
+        await perform(Request(raster: PrintRaster(IdentifyStrip.make(name)), intensity: intensity, printer: (id, name)))
+    }
+
+    /// Looks for nearby printers, filling `found`.
+    public func find() async {
+        guard !isBusy else { return }
+        isFinding = true
+        defer { isFinding = false }
         idleTask?.cancel()
+        found = []
+        findError = nil
+        // A connected printer doesn't advertise, so it wouldn't be seen.
+        await disconnect()
+        do throws(ConnectionError) {
+            found = try await transport.findPrinters(for: findDuration)
+        } catch {
+            findError = error
+        }
+    }
+
+    private func perform(_ request: Request) async {
+        guard !isBusy else { return }
+        lastRequest = request
+        idleTask?.cancel()
+        // Decided once, so a job goes to the printer it was sent to whatever is chosen meanwhile.
+        book.reload()
+        let target = request.printer?.id ?? book.active?.id
+        targetName = request.printer?.name ?? book.active?.name
         await installEventHandler()
 
+        if connection == .connected, connectedPrinter != target {
+            await disconnect()
+        }
         if connection != .connected {
-            let attempt = Task { await self.connect() }
+            let attempt = Task { await self.connect(to: target) }
             connectTask = attempt
             let connected = await attempt.value
             connectTask = nil
@@ -101,7 +166,7 @@ public final class PrinterController {
 
         job = .printing
         do {
-            let outcome = try await PrintJob(raster: raster, intensity: intensity, timings: timings)
+            let outcome = try await PrintJob(raster: request.raster, intensity: request.intensity, timings: timings)
                 .run(on: transport, inbox: inbox)
             job = .finished(outcome)
         } catch let error as PrintError {
@@ -113,13 +178,17 @@ public final class PrinterController {
         } catch {
             job = .failed(.disconnected)
         }
-        scheduleIdleDisconnect()
+        if request.printer == nil {
+            scheduleIdleDisconnect()
+        } else {
+            await disconnect()
+        }
     }
 
     /// Prints the last job again, for Try Again.
     public func retry() async {
         guard let lastRequest else { return }
-        await print(lastRequest.raster, intensity: lastRequest.intensity)
+        await perform(lastRequest)
     }
 
     /// Stops trying to reach the printer. Does nothing once printing has started.
@@ -152,15 +221,19 @@ public final class PrinterController {
     // MARK: Private
 
     /// Tries to connect, retrying while the printer is off or busy. Returns false if it gave up or was cancelled.
-    private func connect() async -> Bool {
+    private func connect(to target: PrinterID?) async -> Bool {
         for attempt in 1...maxConnectAttempts {
             connection = .connecting
             // A short first attempt, so the switch-on prompt appears quickly; then longer ones to let it wake.
             let timeout = attempt == 1 ? firstConnectTimeout : connectTimeout
             do throws(ConnectionError) {
-                let printer = try await transport.connect(to: memory.lastPrinter, timeout: timeout)
+                let printer = try await transport.connect(to: target, timeout: timeout)
                 guard !Task.isCancelled else { return await stopConnecting() }
-                memory.lastPrinter = printer
+                if target == nil {
+                    // The first printer ever used is saved without having to visit the printer list.
+                    book.add(printer, name: "")
+                }
+                connectedPrinter = printer
                 inbox.reset()
                 connection = .connected
                 return true
