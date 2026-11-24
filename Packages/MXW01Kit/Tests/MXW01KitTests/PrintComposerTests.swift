@@ -203,4 +203,13 @@ struct PrintComposerTests {
         composer.useTestPattern()
         #expect(composer.preview == .monochrome(TestPattern.make()))
     }
+
+    @Test("Given no picture is chosen, when I choose the comparison strip, then the preview and the print are that strip")
+    func comparisonStrip() {
+        let composer = PrintComposer()
+        composer.useComparisonStrip()
+        #expect(composer.preview == .greyscale(ComparisonStrip.make()))
+        #expect(composer.raster == PrintRaster(ComparisonStrip.make()))
+        #expect(!composer.hasPicture)
+    }
 }

@@ -48,6 +48,14 @@ struct ContentView: View {
                         }
                         .accessibilityIdentifier("greyscaleStripButton")
                     }
+                    if !composer.hasPicture && composer.source != .comparisonStrip {
+                        Button {
+                            composer.useComparisonStrip()
+                        } label: {
+                            Label("Use Comparison Strip", systemImage: "rectangle.split.1x2")
+                        }
+                        .accessibilityIdentifier("comparisonStripButton")
+                    }
                     if composer.source != .testPattern {
                         Button {
                             composer.useTestPattern()

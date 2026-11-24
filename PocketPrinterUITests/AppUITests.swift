@@ -36,4 +36,20 @@ final class AppUITests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
     }
+
+    func testComparisonStripShowsInThePreview() {
+        let app = XCUIApplication()
+        app.launch()
+        let strip = app.buttons["comparisonStripButton"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 10))
+        strip.tap()
+        XCTAssertTrue(app.buttons["Use Test Pattern"].waitForExistence(timeout: 5))
+        XCTAssertFalse(strip.exists)
+        XCTAssertTrue(app.navigationBars.buttons["printButton"].isEnabled)
+        app.swipeUp()
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Comparison strip"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
 }

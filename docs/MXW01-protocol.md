@@ -128,6 +128,8 @@ Printed on a real MXW01 on 2026-11-24: one 470-row strip, darkness 100.
 
 The app's greyscale test strip is for checking all of this on paper. In its row of lines, the middle and right groups match unless pixel pairs are swapped.
 
+The comparison strip prints one gradient and picture three ways: A, today's Photo dithering; B, the shades that show, spaced by how light they printed; C, only 0, 12 and 15. All three go as one greyscale job, so A uses shade 15 for black and may differ from a real 1-bit print. Later sections may print darker as the head warms up. The four patches of shade 13 show by how much.
+
 ## Busy and unavailable
 
 While another device is connected, the MXW01 doesn't advertise, and connecting to it by its identifier doesn't complete. The app treats an 8-second connect timeout as **unavailable**: the printer is either switched off or in use elsewhere, and from Bluetooth alone these look the same. It retries 5 times, 3 seconds apart, and then says which of the two it might be.
