@@ -9,7 +9,7 @@ public final class PrintComposer {
     public enum Source: Equatable, Sendable {
         case testPattern
         case greyscaleStrip
-        case comparisonStrip
+        case comparison(ComparisonPrint)
         case image(PreparedImage)
     }
 
@@ -104,7 +104,7 @@ public final class PrintComposer {
 
     public func useGreyscaleStrip() { useTestPrint(.greyscaleStrip) }
 
-    public func useComparisonStrip() { useTestPrint(.comparisonStrip) }
+    public func useComparison(_ print: ComparisonPrint) { useTestPrint(.comparison(print)) }
 
     private func useTestPrint(_ print: Source) {
         request += 1  // drop anything still being prepared
@@ -121,7 +121,7 @@ public final class PrintComposer {
         switch source {
         case .testPattern: preview = .monochrome(TestPattern.make())
         case .greyscaleStrip: preview = .greyscale(GreyscaleStrip.make())
-        case .comparisonStrip: preview = .greyscale(ComparisonStrip.make())
+        case .comparison(let print): preview = print.make()
         case .image(let prepared): preview = .monochrome(MonochromeImage(prepared.grey, mode: mode))
         }
     }

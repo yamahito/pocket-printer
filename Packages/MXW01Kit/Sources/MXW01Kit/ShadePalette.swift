@@ -15,12 +15,6 @@ public struct ShadePalette: Equatable, Sendable {
     /// All 16 shades, as if evenly spaced.
     public static let even = ShadePalette((0...15).map { ($0, 255 - $0 * 17) })
 
-    /// Only shades that show, with their lightness as measured from one photo of the greyscale
-    /// strip at darkness 100, in the middle of each bar. A guide, not a calibration.
-    public static let measured = ShadePalette([
-        (0, 255), (7, 216), (8, 214), (9, 206), (10, 203), (11, 180), (12, 128), (13, 52), (14, 26), (15, 0),
-    ])
-
     /// White, one mid-grey and black.
     public static let threeShades = ShadePalette([(0, 255), (12, 128), (15, 0)])
 

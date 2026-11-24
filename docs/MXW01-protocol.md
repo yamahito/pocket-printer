@@ -128,7 +128,7 @@ Printed on a real MXW01 on 2026-11-24: one 470-row strip, darkness 100.
 
 The app's greyscale test strip is for checking all of this on paper. In its row of lines, the middle and right groups match unless pixel pairs are swapped.
 
-The comparison strip prints one gradient and picture three ways: A, today's Photo dithering; B, the shades that show, spaced by how light they printed; C, only 0, 12 and 15. All three go as one greyscale job, so A uses shade 15 for black and may differ from a real 1-bit print. Later sections may print darker as the head warms up. The four patches of shade 13 show by how much.
+A comparison strip (2026-11-24, darkness 60, 93 and 100) printed one picture three ways in a single greyscale job: A, 1-bit dots using shade 15; B, 0 and 7–15 spaced as measured above; C, only 0, 12 and 15. C showed the most detail, B was flat and streaky, and A lost its light tones. 60 was too faint. Repeated patches of shade 13 got clearly darker down each strip, so C, which printed last, had an advantage, and A wasn't a true 1-bit print. The two comparison prints repeat the test as separate jobs: real 1-bit, and C.
 
 ## Busy and unavailable
 
