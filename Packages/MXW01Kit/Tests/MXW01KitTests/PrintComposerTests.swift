@@ -113,4 +113,68 @@ struct PrintComposerTests {
         #expect(!composer.rotatesLandscape)
         #expect(composer.preview.height == 192)
     }
+
+    // MARK: Rotate button
+
+    let portrait = TestImages.make(width: 400, height: 800) { _, _ in TestImages.white }
+
+    @Test("Each tap of Rotate turns the picture a quarter turn, and four taps bring it back")
+    func rotateTaps() async {
+        let composer = PrintComposer()
+        await composer.load(portrait)
+        let original = composer.preview
+        await composer.turn()
+        #expect(composer.preview.height == 192)
+        #expect(composer.raster == PrintRaster(composer.preview))
+        for _ in 0..<3 { await composer.turn() }
+        #expect(composer.preview == original)
+    }
+
+    @Test("Rotate doesn't change Turn Landscape to Fit, and a new picture starts unturned")
+    func rotateIsPerPicture() async {
+        let composer = PrintComposer(rotatesLandscape: true)
+        await composer.load(portrait)
+        await composer.turn()
+        #expect(composer.rotatesLandscape)
+        await composer.load(portrait)
+        #expect(composer.preview.height == 768)
+    }
+
+    @Test("Changing Turn Landscape to Fit starts afresh")
+    func settingResetsTurns() async {
+        let composer = PrintComposer(rotatesLandscape: true)
+        await composer.load(portrait)
+        await composer.turn()
+        await composer.setRotatesLandscape(false)
+        #expect(composer.preview.height == 768)
+    }
+
+    @Test("A file that can't be read leaves the turned picture alone")
+    func failureKeepsTurn() async {
+        let composer = PrintComposer()
+        await composer.load(portrait)
+        await composer.turn()
+        await composer.load(Data("hello".utf8))
+        #expect(composer.preview.height == 192)
+        await composer.turn()
+        #expect(composer.preview.height == 768)
+    }
+
+    @Test("Two quick taps of Rotate both count")
+    func quickTaps() async {
+        let composer = PrintComposer()
+        await composer.load(portrait)
+        async let first: Void = composer.turn()
+        async let second: Void = composer.turn()
+        _ = await (first, second)
+        #expect(composer.preview.height == 768)
+        #expect(!composer.isLoading)
+    }
+
+    @Test("Rotate does nothing to the test pattern")
+    func rotateTestPattern() async {
+        let composer = PrintComposer()
+        await composer.turn()
+        #expect(composer.preview == TestPattern.make())
+    }
 }

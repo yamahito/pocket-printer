@@ -23,9 +23,6 @@ struct ContentView: View {
             Form {
                 Section("Printer") {
                     LabeledContent("Connection", value: printer.connection.label)
-                    Text(printer.job.label)
-                        .foregroundStyle(printer.job.isFailure ? .red : .primary)
-                        .accessibilityIdentifier("jobStatus")
                 }
 
                 Section {
@@ -55,11 +52,7 @@ struct ContentView: View {
                 }
 
                 Section("Preview") {
-                    if composer.isLoading {
-                        ProgressView()
-                    } else {
-                        MonochromePreview(image: composer.preview)
-                    }
+                    PicturePreview(composer: composer)
                     if composer.source != .testPattern {
                         Picker("Style", selection: $composer.mode) {
                             ForEach(DitherMode.allCases, id: \.self) { Text($0.label) }
@@ -78,19 +71,16 @@ struct ContentView: View {
                 } footer: {
                     Text(Darkness.explanation)
                 }
-
-                Section {
-                    Button {
-                        let raster = composer.raster
-                        Task { await printer.print(raster, intensity: Darkness.clamped(intensity)) }
-                    } label: {
-                        Label(composer.source == .testPattern ? "Print Test Pattern" : "Print",
-                              systemImage: "printer")
-                    }
-                    .disabled(printer.isBusy || composer.isLoading)
+            }
+            .safeAreaInset(edge: .bottom) { JobStatusBar(printer: printer) }
+            .navigationTitle("Pocket Printer")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                PrintToolbarItem(isEnabled: !printer.isBusy && !composer.isLoading) {
+                    let raster = composer.raster
+                    Task { await printer.print(raster, intensity: Darkness.clamped(intensity)) }
                 }
             }
-            .navigationTitle("Pocket Printer")
         }
         .printerPrompt(printer)
         .onChange(of: photoItem) { _, item in

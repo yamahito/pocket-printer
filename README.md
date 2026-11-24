@@ -19,7 +19,7 @@ A personal iPhone and Apple Vision Pro app for printing to an **MXW01 "cat" ther
 - Nothing is saved to Photos, and no image is stored anywhere. The app and the share sheet share only the darkness, the style and the remembered printer, through an App Group.
 - PDFs print their first page at the full paper width, and say "Page 1 of N" if there are more.
 - Images wider than 384 pixels are scaled down to fit. Narrower ones keep their size and are centred. Anything over 1 metre long is cut off, with a message.
-- Turns landscape pictures and PDF pages to run along the paper. **Turn Landscape to Fit** switches this off.
+- Turns landscape pictures and PDF pages to run along the paper. **Turn Landscape to Fit** switches this off, and the Rotate button on the preview turns just the current picture.
 - Two print styles: **Photo** (Floyd–Steinberg dithering) and **Text** (a sharp black-or-white threshold).
 - Shows the connection and job status, a preview that matches the print exactly, and a darkness setting from 1 (pale grey) to 100 (solid black). Darkness is how hot the print head runs, so it shows on paper, not in the preview.
 - Remembers the last printer and reconnects to it when you print.

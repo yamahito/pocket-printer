@@ -176,4 +176,36 @@ struct ImagePreparationTests {
         #expect(prepared.grey.height == ImagePreparation.maximumRows)
         #expect(prepared.wasShortened)
     }
+
+    // MARK: Turning by hand
+
+    /// Where the black strip along the picture's top edge should land after each number of turns.
+    @Test("Each quarter turn moves the picture's top clockwise, for images and PDFs", arguments: [0, 1, 2, 3], [false, true])
+    func quarterTurns(turns: Int, isPDF: Bool) throws {
+        let data = isPDF
+            ? TestImages.pdf(width: 400, height: 800, pages: 1, blackTop: 100)
+            : TestImages.make(width: 400, height: 800) { _, y in y < 100 ? TestImages.black : TestImages.white }
+        let grey = try ImagePreparation.prepare(data, quarterTurns: turns).grey
+        #expect(grey.height == (turns % 2 == 0 ? 768 : 192))
+        let (midX, midY) = (192, grey.height / 2)
+        let edges = [grey[midX, 5], grey[378, midY], grey[midX, grey.height - 6], grey[5, midY]]  // top, right, bottom, left
+        for edge in 0..<4 {
+            #expect(edge == turns ? edges[edge] < 20 : edges[edge] > 235, "edge \(edge)")
+        }
+    }
+
+    @Test("Turns by hand add to the automatic landscape turn")
+    func turnsAddToAutomatic() throws {
+        let grey = try ImagePreparation.prepare(landscape, rotateLandscape: true, quarterTurns: 3).grey
+        #expect(grey.height == 192)   // 1 + 3 turns: back to how it was
+        #expect(grey[192, 10] < 20)
+    }
+
+    @Test("A turned picture that is narrow stays centred with its size kept", arguments: [1, 3])
+    func narrowTurned(turns: Int) throws {
+        let data = TestImages.make(width: 40, height: 100) { _, _ in TestImages.black }
+        let grey = try ImagePreparation.prepare(data, quarterTurns: turns).grey
+        #expect(grey.height == 40)
+        #expect(grey[141, 20] > 235 && grey[142, 20] < 20 && grey[241, 20] < 20 && grey[242, 20] > 235)
+    }
 }

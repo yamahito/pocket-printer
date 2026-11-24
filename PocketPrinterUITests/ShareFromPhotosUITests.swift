@@ -47,6 +47,19 @@ final class ShareFromPhotosUITests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
 
+        // Rotate turns this picture: the preview swaps between tall and wide.
+        let preview = photos.descendants(matching: .any)["printPreview"]
+        let before = preview.frame
+        photos.buttons["rotateButton"].tap()
+        XCTAssertTrue(waitUntilEnabled(print))
+        let after = preview.frame
+        XCTAssertNotEqual(before.height > before.width, after.height > after.width, "Rotate didn't turn the preview")
+        XCTAssertTrue(print.isHittable)
+        let turned = XCTAttachment(screenshot: photos.screenshot())
+        turned.name = "Turned"
+        turned.lifetime = .keepAlways
+        add(turned)
+
         // Cancel closes the sheet without printing.
         photos.buttons["Cancel"].tap()
         XCTAssertTrue(print.waitForNonExistence(timeout: 10))

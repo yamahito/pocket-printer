@@ -18,11 +18,11 @@ public struct ShareSheetView: View {
         NavigationStack {
             Form {
                 Section {
-                    if flow.composer.isLoading {
+                    if hasImage {
+                        PicturePreview(composer: flow.composer)
+                    } else if flow.composer.isLoading {
                         ProgressView()
                             .frame(maxWidth: .infinity)
-                    } else if hasImage {
-                        MonochromePreview(image: flow.composer.preview)
                     }
                 } footer: {
                     if let error = flow.composer.errorMessage {
@@ -45,8 +45,8 @@ public struct ShareSheetView: View {
                     Text(Darkness.explanation)
                 }
             }
-            // Always in reach, however tall the preview is.
-            .safeAreaInset(edge: .bottom) { printBar }
+            // Always in view, however tall the preview is.
+            .safeAreaInset(edge: .bottom) { JobStatusBar(printer: flow.printer) }
             .navigationTitle("Pocket Printer")
             #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -56,33 +56,15 @@ public struct ShareSheetView: View {
                     Button(isFinished ? "Done" : "Cancel", action: close)
                         .disabled(!flow.canDismiss)
                 }
+                PrintToolbarItem(isEnabled: hasImage && !flow.printer.isBusy && !flow.composer.isLoading) {
+                    Task { await flow.print() }
+                }
             }
         }
         .printerPrompt(flow.printer)
         .onChange(of: flow.shouldClose) { _, shouldClose in
             if shouldClose { close() }
         }
-    }
-
-    private var printBar: some View {
-        VStack(spacing: 8) {
-            Text(flow.printer.job.label)
-                .font(.footnote)
-                .foregroundStyle(flow.printer.job.isFailure ? .red : .secondary)
-                .accessibilityIdentifier("jobStatus")
-            Button {
-                Task { await flow.print() }
-            } label: {
-                Label("Print", systemImage: "printer")
-                    .frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .accessibilityIdentifier("printButton")
-            .disabled(!hasImage || flow.printer.isBusy || flow.composer.isLoading)
-        }
-        .padding()
-        .background(.bar)
     }
 
     private var isFinished: Bool {
