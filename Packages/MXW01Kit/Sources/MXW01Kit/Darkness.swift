@@ -1,5 +1,5 @@
-/// How hot the print head runs. A real MXW01 only responds between 1 (pale grey) and 100 (solid
-/// black); 0 and values above 100 print as dark as 100, so the app never sends them.
+/// How hot the print head runs. On a real MXW01, 20 prints pale grey and 100 solid black, while
+/// 0 and 255 both look solid black. Other values are untested, so the app keeps to 1–100.
 public enum Darkness {
     public static let range: ClosedRange<UInt8> = 1...100
 

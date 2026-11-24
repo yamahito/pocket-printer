@@ -14,6 +14,10 @@ final class ShareFromPhotosUITests: XCTestCase {
         photos.launch()
         dismissPhotosWelcome()
 
+        // Photos reopens on the last photo viewed; go back to the library.
+        let back = photos.buttons["PUOneUpBarButtonItemIdentifierDone"]
+        if back.waitForExistence(timeout: 3) { back.tap() }
+
         // Open the first photo in the library.
         let firstPhoto = photos.images.matching(NSPredicate(format: "label BEGINSWITH 'Photo,'")).firstMatch
         XCTAssertTrue(firstPhoto.waitForExistence(timeout: 15), "No photo in the library.\n\(photos.debugDescription)")
@@ -32,8 +36,9 @@ final class ShareFromPhotosUITests: XCTestCase {
 
         // Given/When/Then: the print sheet shows the preview, style, darkness and Print.
         let print = photos.buttons["printButton"]
-        XCTAssertTrue(print.waitForExistence(timeout: 40), "The print sheet didn't open.\n\(photos.debugDescription)")
+        XCTAssertTrue(print.waitForExistence(timeout: 15), "The print sheet didn't open.\n\(photos.debugDescription)")
         XCTAssertTrue(waitUntilEnabled(print), "Print never became available.\n\(photos.debugDescription)")
+        XCTAssertTrue(print.isHittable, "Print should be reachable without scrolling, however tall the picture")
         XCTAssertTrue(photos.descendants(matching: .any)["printPreview"].exists, "No preview.\n\(photos.debugDescription)")
         XCTAssertTrue(photos.buttons["Style"].exists || photos.staticTexts["Style"].exists, "No Style picker")
         XCTAssertTrue(photos.sliders.firstMatch.exists, "No darkness slider")

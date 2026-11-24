@@ -44,21 +44,9 @@ public struct ShareSheetView: View {
                 } footer: {
                     Text(Darkness.explanation)
                 }
-
-                Section {
-                    Button {
-                        Task { await flow.print() }
-                    } label: {
-                        Label("Print", systemImage: "printer")
-                    }
-                    .accessibilityIdentifier("printButton")
-                    .disabled(!hasImage || flow.printer.isBusy || flow.composer.isLoading)
-                } footer: {
-                    Text(flow.printer.job.label)
-                        .foregroundStyle(flow.printer.job.isFailure ? .red : .secondary)
-                        .accessibilityIdentifier("jobStatus")
-                }
             }
+            // Always in reach, however tall the preview is.
+            .safeAreaInset(edge: .bottom) { printBar }
             .navigationTitle("Pocket Printer")
             #if !os(macOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -74,6 +62,27 @@ public struct ShareSheetView: View {
         .onChange(of: flow.shouldClose) { _, shouldClose in
             if shouldClose { close() }
         }
+    }
+
+    private var printBar: some View {
+        VStack(spacing: 8) {
+            Text(flow.printer.job.label)
+                .font(.footnote)
+                .foregroundStyle(flow.printer.job.isFailure ? .red : .secondary)
+                .accessibilityIdentifier("jobStatus")
+            Button {
+                Task { await flow.print() }
+            } label: {
+                Label("Print", systemImage: "printer")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .accessibilityIdentifier("printButton")
+            .disabled(!hasImage || flow.printer.isBusy || flow.composer.isLoading)
+        }
+        .padding()
+        .background(.bar)
     }
 
     private var isFinished: Bool {
