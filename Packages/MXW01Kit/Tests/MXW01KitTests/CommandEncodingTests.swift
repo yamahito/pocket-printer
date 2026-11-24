@@ -40,4 +40,10 @@ struct CommandEncodingTests {
         let bytes = Command.printRequest(lineCount: 300).bytes
         #expect(Array(bytes[6...7]) == [0x2C, 0x01])
     }
+
+    @Test("Given a 100-row greyscale image, when the print request is encoded, then the payload is 64 00 30 02")
+    func printRequestGreyscale() {
+        let bytes = Command.printRequest(lineCount: 100, mode: .greyscale).bytes
+        #expect(Array(bytes[6...9]) == [0x64, 0x00, 0x30, 0x02])
+    }
 }

@@ -33,7 +33,7 @@ public enum IdentifyStrip {
         return MonochromeImage(height: height, pixels: pixels.map { $0 < 128 })
     }
 
-    private static func textLine(_ text: String, size: CGFloat) -> CTLine {
+    static func textLine(_ text: String, size: CGFloat) -> CTLine {
         let font = CTFontCreateUIFontForLanguage(.emphasizedSystem, size, nil)
             ?? CTFontCreateWithName("Helvetica-Bold" as CFString, size, nil)
         return CTLineCreateWithAttributedString(NSAttributedString(string: text, attributes: [

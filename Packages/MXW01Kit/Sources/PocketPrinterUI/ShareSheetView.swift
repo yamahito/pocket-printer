@@ -12,7 +12,7 @@ public struct ShareSheetView: View {
         self.close = close
     }
 
-    private var hasImage: Bool { flow.composer.source != .testPattern }
+    private var hasImage: Bool { flow.composer.hasPicture }
 
     public var body: some View {
         NavigationStack {

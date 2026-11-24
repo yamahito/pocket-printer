@@ -91,13 +91,13 @@ public struct PrintJob: Sendable {
             }
         }
 
-        let reply = try await request(.printRequest(lineCount: UInt16(raster.lineCount)), on: transport, inbox: inbox)
+        let reply = try await request(.printRequest(lineCount: UInt16(raster.lineCount), mode: raster.mode), on: transport, inbox: inbox)
         let code = reply.payload.first ?? 0xFF
         guard code == 0 else { throw PrintError.printRequestRejected(code) }
 
         inbox.discard(.printComplete)
-        // One row per write, or smaller pieces if the Bluetooth link can't take a whole row.
-        let chunkSize = max(1, min(PrintRaster.bytesPerRow, await transport.maximumWriteLength()))
+        // One row per write (half a row in greyscale), or smaller pieces if the Bluetooth link can't take that much.
+        let chunkSize = max(1, min(raster.mode.bytesPerWrite, await transport.maximumWriteLength()))
         for start in stride(from: 0, to: raster.bytes.count, by: chunkSize) {
             let end = min(start + chunkSize, raster.bytes.count)
             do { try await transport.writeData(Array(raster.bytes[start..<end])) }

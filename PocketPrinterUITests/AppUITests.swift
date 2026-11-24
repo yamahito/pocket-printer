@@ -19,4 +19,21 @@ final class AppUITests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
     }
+
+    func testGreyscaleStripShowsInThePreview() {
+        let app = XCUIApplication()
+        app.launch()
+        let strip = app.buttons["greyscaleStripButton"]
+        XCTAssertTrue(strip.waitForExistence(timeout: 10))
+        strip.tap()
+        XCTAssertTrue(app.buttons["Use Test Pattern"].waitForExistence(timeout: 5))
+        XCTAssertFalse(strip.exists)
+        XCTAssertFalse(app.buttons["rotateButton"].exists, "There is nothing to turn on the test strip")
+        XCTAssertTrue(app.navigationBars.buttons["printButton"].isEnabled)
+        app.swipeUp()
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Greyscale strip"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
 }

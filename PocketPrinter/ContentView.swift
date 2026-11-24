@@ -40,6 +40,14 @@ struct ContentView: View {
                     } label: {
                         Label("Choose File", systemImage: "folder")
                     }
+                    if !composer.hasPicture && composer.source != .greyscaleStrip {
+                        Button {
+                            composer.useGreyscaleStrip()
+                        } label: {
+                            Label("Use Greyscale Test Strip", systemImage: "circle.lefthalf.filled")
+                        }
+                        .accessibilityIdentifier("greyscaleStripButton")
+                    }
                     if composer.source != .testPattern {
                         Button {
                             composer.useTestPattern()
@@ -59,7 +67,7 @@ struct ContentView: View {
 
                 Section("Preview") {
                     PicturePreview(composer: composer)
-                    if composer.source != .testPattern {
+                    if composer.hasPicture {
                         Picker("Style", selection: $composer.mode) {
                             ForEach(DitherMode.allCases, id: \.self) { Text($0.label) }
                         }

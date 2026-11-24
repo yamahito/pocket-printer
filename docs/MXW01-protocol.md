@@ -11,6 +11,7 @@ The code wins wherever the two disagree.
 **Confidence:**
 - ✅ Confirmed on the real printer.
 - 📗 Taken from the working reference code.
+- 📘 From [CatPrinterBLE](https://github.com/MaikelChan/CatPrinterBLE), which prints with it, but untested on ours.
 - 📙 From PROTOCOL.md only.
 - ❓ Unknown.
 
@@ -53,7 +54,7 @@ The app doesn't check a CRC on notifications. 📗
 | `AD` | Flush (end of data) | `[00]` | None 📗 |
 | `AA` | (notification only) | | The print has physically finished ✅. The real printer sends the payload `00 BC BC`, which means nothing known ❓ |
 
-The 1-bit mode byte is **`00`** in the reference code 📗. PROTOCOL.md's table says `01`.
+The 1-bit mode byte is **`00`** in the reference code 📗. PROTOCOL.md's table says `01`. Greyscale is **`02`** 📘.
 
 Also documented but not used: `AB` battery, `B1` version, `B0` print type, `A7` query count, and `AC` cancel 📙. The meaning of `A3`, `AE`, `B2` and `B3` is unknown ❓.
 
@@ -99,7 +100,7 @@ If a reply is too short to hold the error flag, the app carries on printing, as 
 2. Send `A2` (intensity), then wait 100 ms.
 3. Send `A1`, then wait up to 7 s for the status reply. Stop if the printer reports a problem. If the state isn't `0` (standby), ask again every 0.5 s, for up to 10 s.
 4. Send `A9` with the line count, then wait up to 7 s. Stop unless the reply is `00`.
-5. Send the image to `AE03` in writes of at most 48 bytes (one row), 15 ms apart, and smaller if the link needs it. ✅ The real printer allows **20 bytes per write** straight after connecting, and **182** once setup has finished. The app asks CoreBluetooth for the maximum just before sending, and splits rows if they don't fit. Before each write, it also waits for CoreBluetooth's write-ready signal.
+5. Send the image to `AE03` in writes of at most 48 bytes (one row; in greyscale 96, half a row), 15 ms apart, and smaller if the link needs it. ✅ The real printer allows **20 bytes per write** straight after connecting, and **182** once setup has finished. The app asks CoreBluetooth for the maximum just before sending, and splits rows if they don't fit. Before each write, it also waits for CoreBluetooth's write-ready signal.
 6. Send `AD`, then wait 100 ms.
 7. Wait for `AA`. The time allowed is 15 s plus one second per 15 lines. If `AA` never arrives, the job is reported as "sent, not confirmed" rather than failed.
 
@@ -110,6 +111,17 @@ If a reply is too short to hold the error flag, the app carries on printing, as 
 - **The leftmost pixel of each group of eight is bit 0 (the least significant bit).** 📗
 - Images shorter than 90 rows are padded with white to 4320 bytes. The line count sent in `A9` includes the padding. 📗
 - ✅ **Orientation:** send the top row first, with no rotation, and the print comes out upright and not mirrored. The reference code rotates the image 180° by default; we don't.
+
+## Greyscale rows
+
+- 16 shades: 4 bits per pixel, 192 bytes per row. 📘
+- White = `0`, black = `15`. 📘
+- The left pixel of each pair is the **high** half of the byte. 📘
+- Padded to 90 rows with white, like 1-bit images. This is our assumption ❓
+- The sending pace (15 ms between writes) is the 1-bit one. ❓
+- [bleh](https://github.com/igna503/bleh) uses the same format, but parts of it are ported from CatPrinterBLE, so it isn't independent confirmation.
+
+The app's greyscale test strip is for checking all of this on paper. In its row of lines, the middle and right groups match unless pixel pairs are swapped.
 
 ## Busy and unavailable
 

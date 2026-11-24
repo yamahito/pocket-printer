@@ -1,19 +1,24 @@
 import Foundation
 import Observation
 
-/// Holds what will be printed: the test pattern or a chosen image, the dithering mode, and the
+/// Holds what will be printed: a test print or a chosen image, the dithering mode, and the
 /// preview. What you see in the preview is exactly what gets sent to the printer.
 @MainActor
 @Observable
 public final class PrintComposer {
     public enum Source: Equatable, Sendable {
         case testPattern
+        case greyscaleStrip
         case image(PreparedImage)
     }
 
     public private(set) var source: Source = .testPattern
     public var mode: DitherMode { didSet { updatePreview() } }
-    public private(set) var preview: MonochromeImage
+    public private(set) var preview: PrintImage
+    /// Whether a picture is chosen, rather than one of the test prints.
+    public var hasPicture: Bool {
+        if case .image = source { true } else { false }
+    }
     /// Something worth knowing about the chosen image, such as it being cut short.
     public private(set) var notice: String?
     /// Why the last chosen file couldn't be used.
@@ -36,7 +41,7 @@ public final class PrintComposer {
     public init(mode: DitherMode = .floydSteinberg, rotatesLandscape: Bool = false) {
         self.mode = mode
         self.rotatesLandscape = rotatesLandscape
-        preview = TestPattern.make()
+        preview = .monochrome(TestPattern.make())
     }
 
     /// Changes the setting and starts afresh, forgetting any turns by hand.
@@ -94,11 +99,15 @@ public final class PrintComposer {
         return nil
     }
 
-    public func useTestPattern() {
+    public func useTestPattern() { useTestPrint(.testPattern) }
+
+    public func useGreyscaleStrip() { useTestPrint(.greyscaleStrip) }
+
+    private func useTestPrint(_ print: Source) {
         request += 1  // drop anything still being prepared
         preparing = nil
         isLoading = false
-        source = .testPattern
+        source = print
         chosen = nil
         notice = nil
         errorMessage = nil
@@ -107,8 +116,9 @@ public final class PrintComposer {
 
     private func updatePreview() {
         switch source {
-        case .testPattern: preview = TestPattern.make()
-        case .image(let prepared): preview = MonochromeImage(prepared.grey, mode: mode)
+        case .testPattern: preview = .monochrome(TestPattern.make())
+        case .greyscaleStrip: preview = .greyscale(GreyscaleStrip.make())
+        case .image(let prepared): preview = .monochrome(MonochromeImage(prepared.grey, mode: mode))
         }
     }
 }

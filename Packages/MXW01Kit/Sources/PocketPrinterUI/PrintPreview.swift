@@ -3,11 +3,11 @@ import Foundation
 import MXW01Kit
 import SwiftUI
 
-/// Shows a 1-bit image the way it will come out of the printer.
-public struct MonochromePreview: View {
-    let image: MonochromeImage
+/// Shows an image the way it will come out of the printer.
+public struct PrintPreview: View {
+    let image: PrintImage
 
-    public init(image: MonochromeImage) {
+    public init(image: PrintImage) {
         self.image = image
     }
 
@@ -25,15 +25,12 @@ public struct MonochromePreview: View {
     }
 }
 
-extension MonochromeImage {
+extension PrintImage {
     var cgImage: CGImage? {
-        var grey = [UInt8](repeating: 255, count: Self.width * height)
-        for y in 0..<height {
-            for x in 0..<Self.width where self[x, y] { grey[y * Self.width + x] = 0 }
-        }
-        guard let provider = CGDataProvider(data: Data(grey) as CFData) else { return nil }
+        let grey = grey
+        guard let provider = CGDataProvider(data: Data(grey.pixels) as CFData) else { return nil }
         return CGImage(
-            width: Self.width, height: height, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: Self.width,
+            width: grey.width, height: grey.height, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: grey.width,
             space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
             provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }

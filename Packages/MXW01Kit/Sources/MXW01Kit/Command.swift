@@ -22,13 +22,37 @@ public enum CommandID: UInt8, Sendable {
     case flush = 0xAD
 }
 
+/// How pixels are sent, as named in the print request.
+public enum PrintMode: UInt8, Sendable {
+    /// 1 bit per pixel. The reference code uses 0x00; PROTOCOL.md's table says 0x01.
+    case monochrome = 0x00
+    /// 4 bits per pixel, from CatPrinterBLE.
+    case greyscale = 0x02
+
+    public var bytesPerRow: Int {
+        switch self {
+        case .monochrome: MonochromeImage.width / 8
+        case .greyscale: MonochromeImage.width / 2
+        }
+    }
+
+    /// The most to send in one write. A greyscale row is too long for the real printer's
+    /// 182-byte limit, so it goes as two equal halves.
+    var bytesPerWrite: Int {
+        switch self {
+        case .monochrome: bytesPerRow
+        case .greyscale: bytesPerRow / 2
+        }
+    }
+}
+
 /// A command sent to the printer's control characteristic (AE01).
 ///
 /// Frame: `22 21 <id> 00 <len lo> <len hi> <payload…> <crc8(payload)> FF`
 public enum Command: Equatable, Sendable {
     case setIntensity(UInt8)
     case getStatus
-    case printRequest(lineCount: UInt16)
+    case printRequest(lineCount: UInt16, mode: PrintMode = .monochrome)
     case flush
 
     public var id: CommandID {
@@ -44,7 +68,7 @@ public enum Command: Equatable, Sendable {
         switch self {
         case .setIntensity(let level): [level]
         case .getStatus, .flush: [0x00]
-        case .printRequest(let lines): [UInt8(lines & 0xFF), UInt8(lines >> 8), 0x30, Self.monochromeMode]
+        case .printRequest(let lines, let mode): [UInt8(lines & 0xFF), UInt8(lines >> 8), 0x30, mode.rawValue]
         }
     }
 
@@ -53,7 +77,4 @@ public enum Command: Equatable, Sendable {
         return [0x22, 0x21, id.rawValue, 0x00, UInt8(length & 0xFF), UInt8(length >> 8)]
             + payload + [CRC8.checksum(payload), 0xFF]
     }
-
-    /// 1 bit per pixel. The reference code uses 0x00; PROTOCOL.md's table says 0x01.
-    static let monochromeMode: UInt8 = 0x00
 }
