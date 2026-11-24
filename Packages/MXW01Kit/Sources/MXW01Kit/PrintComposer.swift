@@ -1,13 +1,14 @@
 import Foundation
 import Observation
 
-/// Holds what will be printed: the test pattern or a chosen image, the dithering mode, and the
+/// Holds what will be printed: the test pattern, the comparison picture or a chosen image, the dithering mode, and the
 /// preview. What you see in the preview is exactly what gets sent to the printer.
 @MainActor
 @Observable
 public final class PrintComposer {
     public enum Source: Equatable, Sendable {
         case testPattern
+        case comparison
         case image(PreparedImage)
     }
 
@@ -58,6 +59,11 @@ public final class PrintComposer {
         await prepare(choice)
     }
 
+    /// A picture of the user's own, which can be turned.
+    public var hasChosenPicture: Bool {
+        if case .image = source { true } else { false }
+    }
+
     public var raster: PrintRaster { PrintRaster(preview) }
 
     public func load(_ data: Data) async {
@@ -97,11 +103,16 @@ public final class PrintComposer {
         return nil
     }
 
-    public func useTestPattern() {
+    public func useTestPattern() { useBuiltIn(.testPattern) }
+
+    /// The gradient and picture for comparing styles on paper.
+    public func useComparisonPicture() { useBuiltIn(.comparison) }
+
+    private func useBuiltIn(_ builtIn: Source) {
         request += 1  // drop anything still being prepared
         preparing = nil
         isLoading = false
-        source = .testPattern
+        source = builtIn
         chosen = nil
         notice = nil
         errorMessage = nil
@@ -111,6 +122,7 @@ public final class PrintComposer {
     private func updatePreview() {
         switch source {
         case .testPattern: preview = TestPattern.make()
+        case .comparison: preview = ComparisonPicture.make(mode: mode, tone: tone)
         case .image(let prepared): preview = MonochromeImage(tone.apply(to: prepared.grey), mode: mode)
         }
     }

@@ -29,10 +29,19 @@ public enum DitherMode: String, CaseIterable, Sendable {
 
     public var label: String {
         switch self {
-        case .floydSteinberg: "Photo (Floyd–Steinberg)"
-        case .atkinson: "Crisp (Atkinson)"
-        case .bayer: "Pattern (Bayer)"
-        case .threshold: "Text (threshold)"
+        case .floydSteinberg: "\(shortLabel) (Floyd–Steinberg)"
+        case .atkinson: "\(shortLabel) (Atkinson)"
+        case .bayer: "\(shortLabel) (Bayer)"
+        case .threshold: "\(shortLabel) (threshold)"
+        }
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .floydSteinberg: "Photo"
+        case .atkinson: "Crisp"
+        case .bayer: "Pattern"
+        case .threshold: "Text"
         }
     }
 }
