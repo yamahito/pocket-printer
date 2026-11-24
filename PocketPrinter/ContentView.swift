@@ -40,26 +40,6 @@ struct ContentView: View {
                     } label: {
                         Label("Choose File", systemImage: "folder")
                     }
-                    if !composer.hasPicture && composer.source != .greyscaleStrip {
-                        Button {
-                            composer.useGreyscaleStrip()
-                        } label: {
-                            Label("Use Greyscale Test Strip", systemImage: "circle.lefthalf.filled")
-                        }
-                        .accessibilityIdentifier("greyscaleStripButton")
-                    }
-                    if !composer.hasPicture {
-                        ForEach(ComparisonPrint.allCases, id: \.self) { comparison in
-                            if composer.source != .comparison(comparison) {
-                                Button {
-                                    composer.useComparison(comparison)
-                                } label: {
-                                    Label("Use Comparison: \(comparison.label)", systemImage: "rectangle.split.1x2")
-                                }
-                                .accessibilityIdentifier("comparisonButton-\(comparison)")
-                            }
-                        }
-                    }
                     if composer.source != .testPattern {
                         Button {
                             composer.useTestPattern()
@@ -79,7 +59,7 @@ struct ContentView: View {
 
                 Section("Preview") {
                     PicturePreview(composer: composer)
-                    if composer.hasPicture {
+                    if composer.source != .testPattern {
                         Picker("Style", selection: $composer.mode) {
                             ForEach(DitherMode.allCases, id: \.self) { Text($0.label) }
                         }

@@ -20,7 +20,6 @@ A personal iPhone and Apple Vision Pro app for printing to an **MXW01 "cat" ther
 - PDFs print their first page at the full paper width, and say "Page 1 of N" if there are more.
 - Images wider than 384 pixels are scaled down to fit. Narrower ones keep their size and are centred. Anything over 1 metre long is cut off, with a message.
 - Turns landscape pictures and PDF pages to run along the paper. **Turn Landscape to Fit** switches this off, and the Rotate button on the preview turns just the current picture.
-- Has a **Greyscale Test Strip** (16 shades) and two **Comparison** prints (one picture in 1-bit and in greyscale) for trying out greyscale printing, which isn't used for pictures yet.
 - Two print styles: **Photo** (Floyd–Steinberg dithering) and **Text** (a sharp black-or-white threshold).
 - Shows the connection and job status, a preview that matches the print exactly, and a darkness setting from 1 (pale grey) to 100 (solid black). Darkness is how hot the print head runs, so it shows on paper, not in the preview.
 - Saves several printers, with names. **Printers** finds those nearby (closest first), and Identify prints a strip with a printer's name. Printing goes only to the active printer, which the app and share sheet share; the sheet lets you switch. With none saved, the first printer found is saved. Printer identifiers differ between devices, so each device keeps its own list.
@@ -81,4 +80,4 @@ Tests are named as Given/When/Then scenarios, so the test list reads as the app'
 
 ## Credits
 
-The protocol comes from the reverse-engineering in [dave9123/MXW01-catprinter](https://github.com/dave9123/MXW01-catprinter), a fork of [jeremy46231/MXW01-catprinter](https://github.com/jeremy46231/MXW01-catprinter). The greyscale format comes from [MaikelChan/CatPrinterBLE](https://github.com/MaikelChan/CatPrinterBLE).
+The protocol comes from the reverse-engineering in [dave9123/MXW01-catprinter](https://github.com/dave9123/MXW01-catprinter), a fork of [jeremy46231/MXW01-catprinter](https://github.com/jeremy46231/MXW01-catprinter).

@@ -14,7 +14,7 @@ struct PrintComposerTests {
     @Test("Before any image is chosen, the preview is the test pattern")
     func startsWithTestPattern() {
         let composer = PrintComposer()
-        #expect(composer.preview == .monochrome(TestPattern.make()))
+        #expect(composer.preview == TestPattern.make())
     }
 
     @Test("Given I've chosen an image, then the preview shows the dithered result exactly as it will print")
@@ -22,7 +22,7 @@ struct PrintComposerTests {
         let composer = PrintComposer(mode: .floydSteinberg)
         await composer.load(gradient)
         let expected = MonochromeImage(try ImagePreparation.prepare(gradient).grey, mode: .floydSteinberg)
-        #expect(composer.preview == .monochrome(expected))
+        #expect(composer.preview == expected)
         #expect(composer.raster == PrintRaster(expected))
     }
 
@@ -33,7 +33,7 @@ struct PrintComposerTests {
         let dithered = composer.preview
         composer.mode = .threshold
         let grey = try ImagePreparation.prepare(gradient).grey
-        #expect(composer.preview == .monochrome(MonochromeImage(grey, mode: .threshold)))
+        #expect(composer.preview == MonochromeImage(grey, mode: .threshold))
         #expect(composer.preview != dithered)
     }
 
@@ -50,7 +50,7 @@ struct PrintComposerTests {
         let composer = PrintComposer()
         await composer.load(Data("hello".utf8))
         #expect(composer.errorMessage == ImageError.unreadable.message)
-        #expect(composer.preview == .monochrome(TestPattern.make()))
+        #expect(composer.preview == TestPattern.make())
     }
 
     @Test("Choosing a good image after a bad one clears the error")
@@ -66,7 +66,7 @@ struct PrintComposerTests {
         let composer = PrintComposer()
         await composer.load(gradient)
         composer.useTestPattern()
-        #expect(composer.preview == .monochrome(TestPattern.make()))
+        #expect(composer.preview == TestPattern.make())
         #expect(composer.notice == nil)
     }
 
@@ -175,32 +175,6 @@ struct PrintComposerTests {
     func rotateTestPattern() async {
         let composer = PrintComposer()
         await composer.turn()
-        #expect(composer.preview == .monochrome(TestPattern.make()))
-    }
-
-    // MARK: Greyscale test strip
-
-    @Test("Given no picture is chosen, when I choose the greyscale test strip, then the preview and the print are the strip")
-    func greyscaleStrip() async {
-        let composer = PrintComposer()
-        composer.useGreyscaleStrip()
-        #expect(composer.preview == .greyscale(GreyscaleStrip.make()))
-        #expect(composer.raster == PrintRaster(GreyscaleStrip.make()))
-        #expect(!composer.hasPicture)
-        await composer.turn()
-        #expect(composer.preview == .greyscale(GreyscaleStrip.make()))
-    }
-
-    @Test("Given the strip is showing, when I change style, choose a picture or go back to the test pattern, then each does what it says")
-    func leavingTheStrip() async {
-        let composer = PrintComposer()
-        composer.useGreyscaleStrip()
-        composer.mode = .threshold
-        #expect(composer.preview == .greyscale(GreyscaleStrip.make()))
-        await composer.load(gradient)
-        #expect(composer.hasPicture)
-        composer.useGreyscaleStrip()
-        composer.useTestPattern()
-        #expect(composer.preview == .monochrome(TestPattern.make()))
+        #expect(composer.preview == TestPattern.make())
     }
 }

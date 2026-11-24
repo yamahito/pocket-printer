@@ -28,7 +28,7 @@ struct ShareSheetFlowTests {
         await flow.load(photo)
         // Rotate is on by default, so the landscape sample photo is turned.
         let grey = try ImagePreparation.prepare(photo, rotateLandscape: true).grey
-        #expect(flow.composer.preview == .monochrome(MonochromeImage(grey, mode: .threshold)))
+        #expect(flow.composer.preview == MonochromeImage(grey, mode: .threshold))
     }
 
     @Test("Changing the style in the sheet saves it for the app too")

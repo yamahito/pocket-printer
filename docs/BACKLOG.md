@@ -4,7 +4,14 @@ Not agreed or designed yet. Scenarios come first, as usual.
 
 - A layout for larger iOS devices
 - A Mac version?
-- More styles besides Photo (Floyd-Steinberg) and Text (threshold)?
-- Greyscale printing, and a style that uses it for anti-aliasing?
+- More 1-bit styles besides Photo (Floyd-Steinberg) and Text (threshold)
+  - Atkinson dithering, for a lighter, crisper look
+  - Bayer (ordered) dithering, for a regular pattern
+  - A brightness and contrast adjustment, as 1-bit prints can be heavy in the mid-tones
+  - A test picture for comparing styles on paper: the ball-and-block one in commit `1c86a2a` (`ComparisonPrint.picture`)
 - Distribution without reinstalling, including to family: TestFlight or the App Store
 - Open source the repository? (author email in the history, licence and credits to settle first)
+
+## Tried and dropped
+
+- Greyscale printing (November 2026): it works, but 1-bit looked clearly better. See "Greyscale" in [MXW01-protocol.md](MXW01-protocol.md)

@@ -27,41 +27,30 @@ public struct MonochromeImage: Equatable, Sendable {
     }
 }
 
-/// Image rows packed for the data characteristic (AE03), padded with white to at least 90 rows.
+/// Image rows packed for the data characteristic (AE03):
+/// 48 bytes per row, leftmost pixel in bit 0, black = 1, padded with white to at least 90 rows.
 public struct PrintRaster: Equatable, Sendable {
-    public static let minimumRows = 90
+    public static let bytesPerRow = MonochromeImage.width / 8
+    public static let minimumBytes = 90 * bytesPerRow
 
-    public let mode: PrintMode
     public let bytes: [UInt8]
-    public var lineCount: Int { bytes.count / mode.bytesPerRow }
+    public var lineCount: Int { bytes.count / Self.bytesPerRow }
 
-    /// 48 bytes per row, leftmost pixel in bit 0, black = 1.
     public init(_ image: MonochromeImage) {
-        self.init(mode: .monochrome, height: image.height) { byteIndex, y in
-            var value: UInt8 = 0
-            for bit in 0..<8 where image[byteIndex * 8 + bit, y] {
-                value |= 1 << bit
-            }
-            return value
-        }
-    }
-
-    /// 192 bytes per row, left pixel of each pair in the high half, black = 15.
-    public init(_ image: ShadeImage) {
-        self.init(mode: .greyscale, height: image.height) { byteIndex, y in
-            image[byteIndex * 2, y] << 4 | image[byteIndex * 2 + 1, y]
-        }
-    }
-
-    private init(mode: PrintMode, height: Int, byteAt: (_ index: Int, _ y: Int) -> UInt8) {
         var bytes = [UInt8]()
-        let rows = max(Self.minimumRows, height)
-        bytes.reserveCapacity(rows * mode.bytesPerRow)
-        for y in 0..<height {
-            for index in 0..<mode.bytesPerRow { bytes.append(byteAt(index, y)) }
+        bytes.reserveCapacity(max(Self.minimumBytes, image.height * Self.bytesPerRow))
+        for y in 0..<image.height {
+            for byteIndex in 0..<Self.bytesPerRow {
+                var value: UInt8 = 0
+                for bit in 0..<8 where image[byteIndex * 8 + bit, y] {
+                    value |= 1 << bit
+                }
+                bytes.append(value)
+            }
         }
-        bytes += Array(repeating: 0, count: rows * mode.bytesPerRow - bytes.count)
-        self.mode = mode
+        if bytes.count < Self.minimumBytes {
+            bytes += Array(repeating: 0, count: Self.minimumBytes - bytes.count)
+        }
         self.bytes = bytes
     }
 }

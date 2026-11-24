@@ -11,11 +11,11 @@ public struct PicturePreview: View {
 
     public var body: some View {
         // The old preview stays while a new one is prepared, so the screen doesn't jump.
-        PrintPreview(image: composer.preview)
+        MonochromePreview(image: composer.preview)
             .opacity(composer.isLoading ? 0.4 : 1)
             .overlay { if composer.isLoading { ProgressView() } }
             .overlay(alignment: .topTrailing) {
-                if composer.hasPicture {
+                if composer.source != .testPattern {
                     Button {
                         Task { await composer.turn() }
                     } label: {

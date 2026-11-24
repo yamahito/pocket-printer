@@ -11,7 +11,6 @@ The code wins wherever the two disagree.
 **Confidence:**
 - ✅ Confirmed on the real printer.
 - 📗 Taken from the working reference code.
-- 📘 From [CatPrinterBLE](https://github.com/MaikelChan/CatPrinterBLE), which prints with it.
 - 📙 From PROTOCOL.md only.
 - ❓ Unknown.
 
@@ -100,7 +99,7 @@ If a reply is too short to hold the error flag, the app carries on printing, as 
 2. Send `A2` (intensity), then wait 100 ms.
 3. Send `A1`, then wait up to 7 s for the status reply. Stop if the printer reports a problem. If the state isn't `0` (standby), ask again every 0.5 s, for up to 10 s.
 4. Send `A9` with the line count, then wait up to 7 s. Stop unless the reply is `00`.
-5. Send the image to `AE03` in writes of at most 48 bytes (one row; in greyscale 96, half a row), 15 ms apart, and smaller if the link needs it. ✅ The real printer allows **20 bytes per write** straight after connecting, and **182** once setup has finished. The app asks CoreBluetooth for the maximum just before sending, and splits rows if they don't fit. Before each write, it also waits for CoreBluetooth's write-ready signal.
+5. Send the image to `AE03` in writes of at most 48 bytes (one row), 15 ms apart, and smaller if the link needs it. ✅ The real printer allows **20 bytes per write** straight after connecting, and **182** once setup has finished. The app asks CoreBluetooth for the maximum just before sending, and splits rows if they don't fit. Before each write, it also waits for CoreBluetooth's write-ready signal.
 6. Send `AD`, then wait 100 ms.
 7. Wait for `AA`. The time allowed is 15 s plus one second per 15 lines. If `AA` never arrives, the job is reported as "sent, not confirmed" rather than failed.
 
@@ -112,23 +111,17 @@ If a reply is too short to hold the error flag, the app carries on printing, as 
 - Images shorter than 90 rows are padded with white to 4320 bytes. The line count sent in `A9` includes the padding. 📗
 - ✅ **Orientation:** send the top row first, with no rotation, and the print comes out upright and not mirrored. The reference code rotates the image 180° by default; we don't.
 
-## Greyscale rows
+## Greyscale (tried, not used)
 
-Printed on a real MXW01 on 2026-11-24: one 470-row strip, darkness 100.
+Mode `02` works, but real 1-bit printing looked clearly better, so the app doesn't use it. Tried on a real MXW01 on 2026-11-24. The code is in the git history: `46b13b1` (greyscale jobs and test strip), `1fec657` (three-way comparison strip) and `1c86a2a` (separate comparison prints).
 
-- The printer accepts mode `02` (`A9` reply `00`), prints it and sends `AA`. ✅
-- 4 bits per pixel, 192 bytes per row, white = `0`, black = `15`. ✅
-- The left pixel of each pair is the **high** half of the byte. ✅ The strip's lines that cross pairs match those that don't.
-- Padded to 90 rows with white, like 1-bit images. This is our assumption ❓
-- 15 ms between 96-byte writes printed the whole strip in order ✅. Whether a different pace prints more evenly is untested ❓
-- Shades are far from even. Roughly, from one photo of the strip (a guide, not a calibration): 0–5 print nothing visible, 6 is barely there, 7–10 are nearly the same pale grey, 11–13 darken steeply, and 14–15 are dark.
-- The same shade printed darker towards the bottom of the bars: 13 reflected about 62% of the paper's brightness in the top third and 30% in the bottom third. The likely cause is the head warming up ❓
-- Lines 1 pixel wide and 4 pixels apart nearly vanish. 2-pixel lines and 1-pixel diagonals print clearly. The cause is unknown ❓
-- [bleh](https://github.com/igna503/bleh) uses the same format, but parts of it are ported from CatPrinterBLE, so it isn't independent confirmation.
-
-The app's greyscale test strip is for checking all of this on paper. In its row of lines, the middle and right groups match unless pixel pairs are swapped.
-
-A comparison strip (2026-11-24, darkness 60, 93 and 100) printed one picture three ways in a single greyscale job: A, 1-bit dots using shade 15; B, 0 and 7–15 spaced as measured above; C, only 0, 12 and 15. C showed the most detail, B was flat and streaky, and A lost its light tones. 60 was too faint. Repeated patches of shade 13 got clearly darker down each strip, so C, which printed last, had an advantage, and A wasn't a true 1-bit print. The two comparison prints repeat the test as separate jobs: real 1-bit, and C.
+- **Format:** 4 bits per pixel, 192 bytes per row, white = `0`, black = `15`, the left pixel of each pair in the **high** half of the byte. ✅ It comes from CatPrinterBLE. [bleh](https://github.com/igna503/bleh) uses the same format, but parts of it are ported from CatPrinterBLE, so it isn't independent confirmation.
+- **Sending:** two 96-byte writes per row, 15 ms apart, printed a whole strip in order. ✅ Other paces weren't tried ❓
+- **Shades are far from even.** Roughly, from one photo of a strip at darkness 100: 0–5 print nothing visible, 6 is barely there, 7–10 are nearly the same pale grey, 11–13 darken steeply, and 14–15 are dark.
+- **Darkness drifts.** The same shade printed darker further down each strip, probably as the head warmed up ❓
+- **Full rows print paler.** In a picture, the same shade got suddenly paler on the rows where more of the width was printing. The likely cause is the head sharing limited power across a row, which pre-heating wouldn't fix ❓
+- **Fine detail is weak:** lines 1 pixel wide and 4 pixels apart, and scattered 1-bit dots sent as shade 15, nearly vanished.
+- **Result:** at darkness 93, dithering between 0, 12 and 15 lost the sky, the floor and solid black. The same picture in 1-bit showed all of them, and looked the same in the first and last of four prints. Darkness 60 was too faint for greyscale.
 
 ## Busy and unavailable
 
