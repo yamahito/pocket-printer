@@ -94,4 +94,27 @@ struct PD01Tests {
         #expect(PrinterNotification.all(in: damaged).isEmpty)
         #expect(PrinterNotification.all(in: Array(ae.dropLast(2))).isEmpty)
     }
+
+    @Test("Given it says it is still busy after the last row, then the job isn't finished until it stops being busy")
+    func waitsWhileBusy() async throws {
+        await printer.update { $0.busyReplies = 3 }
+        #expect(try await run() == .completed)
+        #expect(await Array(printer.ids.suffix(4)) == [0xA3, 0xA3, 0xA3, 0xA3])
+    }
+
+    @Test("Given it never stops being busy, then the job ends unconfirmed")
+    func busyForever() async throws {
+        await printer.update { $0.busyReplies = .max }
+        #expect(try await run() == .completedWithoutConfirmation)
+    }
+
+    @Test("Replies recorded from a real PD01 are read", arguments: [
+        ([0x51, 0x78, 0xA3, 0x01, 0x03, 0x00, 0x00, 0x00, 0xD7, 0x2B, 0xFF], false),
+        ([0x51, 0x78, 0xA3, 0x01, 0x03, 0x00, 0x80, 0x01, 0x00, 0x1E, 0xFF], true),
+    ] as [([UInt8], Bool)])
+    func recorded(reply: (bytes: [UInt8], busy: Bool)) throws {
+        let note = try #require(PrinterNotification.all(in: reply.bytes).first)
+        #expect(note.id == 0xA3)
+        #expect(PD01.isBusy(note.payload) == reply.busy)
+    }
 }

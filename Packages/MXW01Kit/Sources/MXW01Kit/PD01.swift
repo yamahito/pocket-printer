@@ -57,6 +57,11 @@ enum PD01 {
         UInt16(Darkness.clamped(Int(darkness))) * 245
     }
 
+    /// Whether a state reply says it is still working. Seen set on a real PD01 straight after a job.
+    static func isBusy(_ statePayload: [UInt8]) -> Bool {
+        (statePayload.first ?? 0) & 0x80 != 0
+    }
+
     /// Why it paused, if it says. These meanings are unconfirmed, so only used once it has stopped.
     static func problem(in flags: UInt8) -> PrinterProblem? {
         if flags & 0x01 != 0 { return .outOfPaper }
@@ -76,7 +81,7 @@ struct PD01Job: Sendable {
         // Nothing else is sent unless it answers, in case this is another kind of printer.
         inbox.discard(id: PD01.stateID)
         try await send(.state, on: transport)
-        guard try await answered(inbox) else { throw PrintError.noPD01Reply }
+        guard try await state(from: inbox) != nil else { throw PrintError.noPD01Reply }
 
         let setup: [PD01Command] = [.quality, .energy(PD01.energy(for: intensity)), .mode, .latticeStart]
         for command in setup {
@@ -97,18 +102,30 @@ struct PD01Job: Sendable {
             try await send(command, on: transport)
             try await pause(timings.betweenSetup)
         }
-        let confirmed = try await answered(inbox)
-        // It may still be printing rows it holds, and there is no known "finished" message.
+        let finished = try await waitUntilNotBusy(on: transport, inbox: inbox)
         try await pause(timings.settle)
-        return confirmed ? .completed : .completedWithoutConfirmation
+        return finished ? .completed : .completedWithoutConfirmation
     }
 
-    private func answered(_ inbox: NotificationInbox) async throws -> Bool {
+    /// Keeps asking until it stops being busy. False if it doesn't answer or takes too long.
+    private func waitUntilNotBusy(on transport: some PrinterTransport, inbox: NotificationInbox) async throws -> Bool {
+        let clock = ContinuousClock()
+        let deadline = clock.now + timings.completionTimeout(lines: raster.lineCount)
+        while let payload = try await state(from: inbox) {
+            if !PD01.isBusy(payload) { return true }
+            guard clock.now < deadline else { return false }
+            try await pause(timings.statusPollInterval)
+            try await send(.state, on: transport)
+        }
+        return false
+    }
+
+    /// Its answer to a state request, or nil if it doesn't give one.
+    private func state(from inbox: NotificationInbox) async throws -> [UInt8]? {
         do {
-            _ = try await inbox.next(id: PD01.stateID, timeout: timings.replyTimeout)
-            return true
+            return try await inbox.next(id: PD01.stateID, timeout: timings.replyTimeout).payload
         } catch NotificationInbox.WaitError.timedOut {
-            return false
+            return nil
         } catch NotificationInbox.WaitError.disconnected {
             throw PrintError.disconnected
         }

@@ -6,6 +6,8 @@ actor FakePD01: PrinterTransport {
         var name: String? = "PD01"
         var answersState = true
         var answersFinalState = true
+        /// How many state requests after the rows get the busy reply recorded from a real PD01.
+        var busyReplies = 0
         var maximumWriteLength = 245
         /// Sends this flow-control flag once the row count is reached.
         var flagAfterRow: (row: Int, flags: UInt8)?
@@ -58,7 +60,10 @@ actor FakePD01: PrinterTransport {
         case 0xA3:
             let isFinal = rowCount > 0
             if isFinal ? behaviour.answersFinalState : behaviour.answersState {
-                notify(0xA3, [0x00, 0x01, 0x00])
+                let busy = isFinal && behaviour.busyReplies > 0
+                if busy { behaviour.busyReplies -= 1 }
+                // Both recorded on 2026-11-25.
+                notify(0xA3, busy ? [0x80, 0x01, 0x00] : [0x00, 0x00, 0xD7])
             }
         case 0xA2:
             if paused { rowsWhilePaused += 1 }

@@ -61,6 +61,8 @@ public final class PrinterController {
     public private(set) var found: [DiscoveredPrinter] = []
     public private(set) var isFinding = false
     public private(set) var findError: ConnectionError?
+    /// The last `find()` finished without seeing any printer.
+    public private(set) var foundNothing = false
 
     public let book: PrinterBook
 
@@ -135,10 +137,12 @@ public final class PrinterController {
         idleTask?.cancel()
         found = []
         findError = nil
+        foundNothing = false
         // A connected printer doesn't advertise, so it wouldn't be seen.
         await disconnect()
         do throws(ConnectionError) {
             found = try await transport.findPrinters(for: findDuration)
+            foundNothing = found.isEmpty
             for printer in found {
                 if let model = printer.model { book.setModel(model, for: printer.id) }
             }

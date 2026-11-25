@@ -122,6 +122,17 @@ struct ChoosingPrinterTests {
         #expect(controller.connection == .disconnected)
     }
 
+    @Test("Given nothing is nearby, when I tap Find, then it says so, but not before looking or when something was found")
+    func foundNothing() async {
+        let controller = makeController()
+        #expect(!controller.foundNothing)
+        await controller.find()
+        #expect(controller.foundNothing)
+        await transport.update { $0.nearby = [DiscoveredPrinter(id: PrinterID("x"), name: "MXW01", signal: -40)] }
+        await controller.find()
+        #expect(!controller.foundNothing)
+    }
+
     @Test("Given Bluetooth is off, when I tap Find, then it says so")
     func findWithBluetoothOff() async {
         await transport.update { $0.findError = .bluetoothOff }

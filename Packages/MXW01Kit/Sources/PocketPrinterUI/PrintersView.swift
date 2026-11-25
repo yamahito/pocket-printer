@@ -51,6 +51,8 @@ public struct PrintersView: View {
             } footer: {
                 if let error = printer.findError {
                     Text(PrintError.connection(error).message).foregroundStyle(.red)
+                } else if printer.foundNothing {
+                    Text("No printers found. Check they're switched on, nearby and not in use by another device. If you're controlling this iPhone from a Mac, unlock it and try on the iPhone itself.")
                 } else {
                     Text("Closest first. A printer in use by another device can't be found. Identify prints a short strip with the printer's name.")
                 }
