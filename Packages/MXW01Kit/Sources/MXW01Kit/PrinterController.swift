@@ -38,7 +38,7 @@ public final class PrinterController {
             switch error {
             case .printerUnavailable, .printerNotFound: return .unreachable
             case .bluetoothOff, .bluetoothUnauthorized, .bluetoothUnsupported: return .bluetooth(error)
-            case .notAnMXW01: return nil
+            case .notAnMXW01, .unsupportedModel: return nil
             }
         default:
             return nil
@@ -74,6 +74,7 @@ public final class PrinterController {
     private var targetName: String?
     /// The printer we are connected to, so a switch is noticed.
     @ObservationIgnored private var connectedPrinter: PrinterID?
+    @ObservationIgnored private var connectedModel = PrinterModel.mxw01
     private let transport: any PrinterTransport
     private let findDuration: Duration
     private let timings: PrintTimings
@@ -138,6 +139,9 @@ public final class PrinterController {
         await disconnect()
         do throws(ConnectionError) {
             found = try await transport.findPrinters(for: findDuration)
+            for printer in found {
+                if let model = printer.model { book.setModel(model, for: printer.id) }
+            }
         } catch {
             findError = error
         }
@@ -166,9 +170,7 @@ public final class PrinterController {
 
         job = .printing
         do {
-            let outcome = try await PrintJob(raster: request.raster, intensity: request.intensity, timings: timings)
-                .run(on: transport, inbox: inbox)
-            job = .finished(outcome)
+            job = .finished(try await send(request))
         } catch let error as PrintError {
             job = .failed(error)
             if error == .disconnected {
@@ -220,6 +222,24 @@ public final class PrinterController {
 
     // MARK: Private
 
+    private func send(_ request: Request) async throws -> PrintOutcome {
+        switch connectedModel {
+        case .mxw01:
+            try await PrintJob(raster: request.raster, intensity: request.intensity, timings: timings)
+                .run(on: transport, inbox: inbox)
+        case .pd01:
+            try await PD01Job(raster: request.raster, intensity: request.intensity, timings: timings)
+                .run(on: transport, inbox: inbox)
+        }
+    }
+
+    /// The model of a printer just connected to: what it calls itself, or else what was saved.
+    private func model(of printer: ConnectedPrinter) throws(ConnectionError) -> PrinterModel {
+        guard let name = printer.name, !name.isEmpty else { return book.printer(printer.id)?.model ?? .mxw01 }
+        guard let model = PrinterModel(advertisedName: name) else { throw .unsupportedModel(name) }
+        return model
+    }
+
     /// Tries to connect, retrying while the printer is off or busy. Returns false if it gave up or was cancelled.
     private func connect(to target: PrinterID?) async -> Bool {
         for attempt in 1...maxConnectAttempts {
@@ -229,11 +249,20 @@ public final class PrinterController {
             do throws(ConnectionError) {
                 let printer = try await transport.connect(to: target, timeout: timeout)
                 guard !Task.isCancelled else { return await stopConnecting() }
+                let model: PrinterModel
+                do {
+                    model = try self.model(of: printer)
+                } catch {
+                    await transport.disconnect()
+                    throw error
+                }
+                book.setModel(model, for: printer.id)
                 if target == nil {
                     // The first printer ever used is saved without having to visit the printer list.
-                    book.add(printer, name: "")
+                    book.add(printer.id, name: "", model: model)
                 }
-                connectedPrinter = printer
+                connectedPrinter = printer.id
+                connectedModel = model
                 inbox.reset()
                 connection = .connected
                 return true

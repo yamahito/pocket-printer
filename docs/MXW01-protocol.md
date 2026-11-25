@@ -23,7 +23,7 @@ The code wins wherever the two disagree.
 | `AE02` | Notify | Replies from the printer 📗 |
 | `AE03` | Data | Image rows, written without response 📗 |
 
-When no printer is remembered, the app scans for an advertised name containing `MXW01`, or for either service UUID. When one is remembered, it reconnects to that peripheral by its identifier.
+When no printer is remembered, the app scans for an advertised name containing `MXW01` (or starting `PD01`), or for either service UUID. Other models advertise the same services, so the name decides the model. When one is remembered, it reconnects to that peripheral by its identifier.
 
 ## Command frame (to `AE01`)
 

@@ -4,6 +4,18 @@ import Observation
 /// The kinds of printer the app can drive. Stored with each saved printer.
 public enum PrinterModel: String, Codable, Sendable {
     case mxw01 = "MXW01"
+    case pd01 = "PD01"
+
+    /// The model, from the name a printer gives itself. `nil` if the app can't drive it.
+    public init?(advertisedName name: String) {
+        if name.contains(Self.mxw01.rawValue) {
+            self = .mxw01
+        } else if name.hasPrefix(Self.pd01.rawValue) {
+            self = .pd01
+        } else {
+            return nil
+        }
+    }
 }
 
 public struct SavedPrinter: Identifiable, Hashable, Codable, Sendable {
@@ -61,24 +73,31 @@ public final class PrinterBook {
     }
 
     /// What a new printer is called unless another name is typed.
-    public var suggestedName: String {
-        let base = PrinterModel.mxw01.rawValue
+    public func suggestedName(for model: PrinterModel) -> String {
+        let base = model.rawValue
         let names = Set(printers.map(\.name))
         if !names.contains(base) { return base }
         return (2...).lazy.map { "\(base) \($0)" }.first { !names.contains($0) }!
     }
 
     /// Saves a printer and makes it the active one.
-    public func add(_ id: PrinterID, name: String) {
+    public func add(_ id: PrinterID, name: String, model: PrinterModel = .mxw01) {
         change {
-            let name = trimmed(name) ?? suggestedName
+            let name = trimmed(name) ?? suggestedName(for: model)
             if let index = index(of: id) {
                 printers[index].name = name
+                printers[index].model = model
             } else {
-                printers.append(SavedPrinter(id: id, name: name))
+                printers.append(SavedPrinter(id: id, name: name, model: model))
             }
             activeID = id
         }
+    }
+
+    /// Corrects a saved printer's model. Does nothing if it's right or the printer isn't saved.
+    public func setModel(_ model: PrinterModel, for id: PrinterID) {
+        guard let saved = printer(id), saved.model != model else { return }
+        change { if let index = index(of: id) { printers[index].model = model } }
     }
 
     public func activate(_ id: PrinterID) {

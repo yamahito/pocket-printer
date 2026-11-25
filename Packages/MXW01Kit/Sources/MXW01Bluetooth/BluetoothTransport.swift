@@ -23,7 +23,6 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
     nonisolated(unsafe) static let controlUUID = CBUUID(string: "AE01")
     nonisolated(unsafe) static let notifyUUID = CBUUID(string: "AE02")
     nonisolated(unsafe) static let dataUUID = CBUUID(string: "AE03")
-    static let advertisedName = "MXW01"
 
     public struct Timeouts: Sendable {
         public var powerOn: TimeInterval = 5
@@ -74,7 +73,7 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
         }
     }
 
-    public func connect(to printer: PrinterID?, timeout: Duration) async throws(ConnectionError) -> PrinterID {
+    public func connect(to printer: PrinterID?, timeout: Duration) async throws(ConnectionError) -> ConnectedPrinter {
         let seconds = timeout.inSeconds
         do {
             try await powerOn()
@@ -132,7 +131,7 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
             return await onQueue {
                 let peripheral = self.peripheral!
                 log.notice("Ready; max write \(peripheral.maximumWriteValueLength(for: .withoutResponse))")
-                return PrinterID(peripheral.identifier.uuidString)
+                return ConnectedPrinter(id: PrinterID(peripheral.identifier.uuidString), name: peripheral.name)
             }
         } catch let error as ConnectionError {
             throw error
@@ -176,6 +175,10 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
     public func writeCommand(_ bytes: [UInt8]) async throws(TransportError) {
         log.notice("→ AE01 \(bytes.hex, privacy: .public)")
         try await write(bytes) { $0.control }
+    }
+
+    public func writeCommandStream(_ bytes: [UInt8]) async throws(TransportError) {
+        try await write(bytes) { $0.control }  // not logged: there is one for every row
     }
 
     public func writeData(_ bytes: [UInt8]) async throws(TransportError) {
@@ -302,15 +305,17 @@ extension BluetoothPrinterTransport: CBCentralManagerDelegate {
     public func centralManager(_ central: CBCentralManager, didDiscover peripheral: CBPeripheral,
                                advertisementData: [String: Any], rssi RSSI: NSNumber) {
         let advertisedServices = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []
-        let name = peripheral.name ?? advertisementData[CBAdvertisementDataLocalNameKey] as? String ?? ""
-        guard name.contains(Self.advertisedName) || advertisedServices.contains(where: Self.serviceUUIDs.contains) else { return }
+        let name = peripheral.name ?? advertisementData[CBAdvertisementDataLocalNameKey] as? String
+        let model = name.flatMap(PrinterModel.init(advertisedName:))
+        guard model != nil || advertisedServices.contains(where: Self.serviceUUIDs.contains) else { return }
         if scan != nil {
-            scan?.saw(PrinterID(peripheral.identifier.uuidString), signal: RSSI.intValue)
+            scan?.saw(PrinterID(peripheral.identifier.uuidString), name: name, signal: RSSI.intValue)
             seen[peripheral.identifier] = peripheral
             return
         }
         // Never settle for another printer that happens to be closer.
-        guard wanted == nil || wanted == peripheral.identifier else { return }
+        // With none chosen, skip printers known to be unsupported.
+        guard wanted == peripheral.identifier || (wanted == nil && (model != nil || name == nil)) else { return }
         central.stopScan()
         self.peripheral = peripheral
         finish(.scan)

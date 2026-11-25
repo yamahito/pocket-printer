@@ -16,6 +16,7 @@ public final class NotificationInbox: Sendable {
         var cancelledKeys: Set<Int> = []
         var nextKey = 0
         var disconnected = false
+        var flowFlags: UInt8 = 0
     }
 
     private let state = Mutex(State())
@@ -26,15 +27,7 @@ public final class NotificationInbox: Sendable {
     public func handle(_ event: TransportEvent) {
         switch event {
         case .notification(let bytes):
-            guard let note = PrinterNotification(bytes: bytes) else { return }
-            let waiter: Waiter? = state.withLock { state in
-                if let index = state.waiters.firstIndex(where: { $0.id == note.id }) {
-                    return state.waiters.remove(at: index)
-                }
-                state.pending[note.id, default: []].append(note)
-                return nil
-            }
-            waiter?.continuation.resume(returning: note)
+            PrinterNotification.all(in: bytes).forEach { deliver($0, isPD01: bytes.first != 0x22) }
         case .disconnected:
             let waiters = state.withLock { state in
                 state.disconnected = true
@@ -45,6 +38,25 @@ public final class NotificationInbox: Sendable {
         }
     }
 
+    /// The last flow-control flags a PD01 sent.
+    var flowFlags: UInt8 { state.withLock { $0.flowFlags } }
+    var isDisconnected: Bool { state.withLock { $0.disconnected } }
+
+    private func deliver(_ note: PrinterNotification, isPD01: Bool) {
+        let waiter: Waiter? = state.withLock { state in
+            if isPD01, note.id == PD01.flowID {
+                state.flowFlags = note.payload.first ?? 0
+                return nil
+            }
+            if let index = state.waiters.firstIndex(where: { $0.id == note.id }) {
+                return state.waiters.remove(at: index)
+            }
+            state.pending[note.id, default: []].append(note)
+            return nil
+        }
+        waiter?.continuation.resume(returning: note)
+    }
+
     /// Call after connecting: forgets old replies and the disconnected state.
     public func reset() {
         state.withLock { $0 = State() }
@@ -52,12 +64,20 @@ public final class NotificationInbox: Sendable {
 
     /// Drops any reply with this ID that arrived before the command was sent.
     func discard(_ id: CommandID) {
-        state.withLock { _ = $0.pending.removeValue(forKey: id.rawValue) }
+        discard(id: id.rawValue)
+    }
+
+    func discard(id: UInt8) {
+        state.withLock { _ = $0.pending.removeValue(forKey: id) }
     }
 
     func next(_ id: CommandID, timeout: Duration) async throws -> PrinterNotification {
+        try await next(id: id.rawValue, timeout: timeout)
+    }
+
+    func next(id: UInt8, timeout: Duration) async throws -> PrinterNotification {
         try await withThrowingTaskGroup(of: PrinterNotification?.self) { group in
-            group.addTask { try await self.wait(for: id.rawValue) }
+            group.addTask { try await self.wait(for: id) }
             group.addTask {
                 try await Task.sleep(for: timeout)
                 return nil

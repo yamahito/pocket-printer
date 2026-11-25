@@ -33,6 +33,10 @@ final class PrintersUITests: XCTestCase {
         let far = app.staticTexts["MXW01 · B0BB"]
         XCTAssertTrue(near.waitForExistence(timeout: 10), app.debugDescription)
         XCTAssertLessThan(near.frame.minY, far.frame.minY, "The closest should be first")
+        XCTAssertTrue(app.staticTexts["PD01 · CAFE"].exists, "Each printer shows its real model")
+        XCTAssertTrue(app.staticTexts["GB03 · D00D"].exists)
+        XCTAssertTrue(app.staticTexts["Not supported"].exists)
+        XCTAssertEqual(app.buttons.matching(identifier: "Add").count, 3, "An unsupported model can't be added")
         capture("Found", app)
 
         app.buttons["Add"].firstMatch.tap()

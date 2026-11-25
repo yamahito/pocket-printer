@@ -1,0 +1,152 @@
+/// A command for a PD01, all sent to AE01. See docs/PD01-protocol.md.
+///
+/// Frame: `51 78 <id> 00 <len lo> <len hi> <payload…> <crc8(payload)> FF`
+public enum PD01Command: Equatable, Sendable {
+    case state
+    case quality
+    /// How hot the head runs.
+    case energy(UInt16)
+    case mode
+    case latticeStart
+    case row([UInt8])
+    case speed(UInt8)
+    /// Feeds this many rows of paper.
+    case feed(UInt16)
+    case latticeEnd
+
+    var id: UInt8 {
+        switch self {
+        case .state: PD01.stateID
+        case .quality: 0xA4
+        case .energy: 0xAF
+        case .mode: 0xBE
+        case .latticeStart, .latticeEnd: 0xA6
+        case .row: 0xA2
+        case .speed: 0xBD
+        case .feed: 0xA1
+        }
+    }
+
+    var payload: [UInt8] {
+        switch self {
+        case .state: [0x00]
+        case .quality: [0x32]
+        case .energy(let value), .feed(let value): [UInt8(value & 0xFF), UInt8(value >> 8)]
+        case .mode: [0x01]
+        case .latticeStart: [0xAA, 0x55, 0x17, 0x38, 0x44, 0x5F, 0x5F, 0x5F, 0x44, 0x38, 0x2C]
+        case .latticeEnd: [0xAA, 0x55, 0x17, 0, 0, 0, 0, 0, 0, 0, 0x17]
+        case .row(let bytes): bytes
+        case .speed(let value): [value]
+        }
+    }
+
+    public var bytes: [UInt8] {
+        [0x51, 0x78, id, 0x00, UInt8(payload.count & 0xFF), UInt8(payload.count >> 8)]
+            + payload + [CRC8.checksum(payload), 0xFF]
+    }
+}
+
+enum PD01 {
+    static let stateID: UInt8 = 0xA3
+    static let flowID: UInt8 = 0xAE
+    /// Bit in the flow-control flags that means "stop sending".
+    static let pauseFlag: UInt8 = 0x10
+
+    /// 100 is 24500, about the "dark" setting other projects use. Not yet calibrated on paper.
+    static func energy(for darkness: UInt8) -> UInt16 {
+        UInt16(Darkness.clamped(Int(darkness))) * 245
+    }
+
+    /// Why it paused, if it says. These meanings are unconfirmed, so only used once it has stopped.
+    static func problem(in flags: UInt8) -> PrinterProblem? {
+        if flags & 0x01 != 0 { return .outOfPaper }
+        if flags & 0x04 != 0 { return .overheated }
+        if flags & 0x08 != 0 { return .lowBattery }
+        return nil
+    }
+}
+
+/// Sends one raster to a connected PD01.
+struct PD01Job: Sendable {
+    let raster: PrintRaster
+    let intensity: UInt8
+    let timings: PrintTimings
+
+    func run(on transport: some PrinterTransport, inbox: NotificationInbox) async throws -> PrintOutcome {
+        // Nothing else is sent unless it answers, in case this is another kind of printer.
+        inbox.discard(id: PD01.stateID)
+        try await send(.state, on: transport)
+        guard try await answered(inbox) else { throw PrintError.noPD01Reply }
+
+        let setup: [PD01Command] = [.quality, .energy(PD01.energy(for: intensity)), .mode, .latticeStart]
+        for command in setup {
+            try await send(command, on: transport)
+            try await pause(timings.betweenSetup)
+        }
+
+        for start in stride(from: 0, to: raster.bytes.count, by: PrintRaster.bytesPerRow) {
+            try await waitWhilePaused(inbox)
+            let row = Array(raster.bytes[start..<min(start + PrintRaster.bytesPerRow, raster.bytes.count)])
+            try await stream(PD01Command.row(row).bytes, on: transport)
+            try await pause(timings.betweenChunks)
+        }
+
+        try await waitWhilePaused(inbox)
+        inbox.discard(id: PD01.stateID)
+        for command in [PD01Command.speed(25), .feed(48), .feed(48), .latticeEnd, .state] {
+            try await send(command, on: transport)
+            try await pause(timings.betweenSetup)
+        }
+        let confirmed = try await answered(inbox)
+        // It may still be printing rows it holds, and there is no known "finished" message.
+        try await pause(timings.settle)
+        return confirmed ? .completed : .completedWithoutConfirmation
+    }
+
+    private func answered(_ inbox: NotificationInbox) async throws -> Bool {
+        do {
+            _ = try await inbox.next(id: PD01.stateID, timeout: timings.replyTimeout)
+            return true
+        } catch NotificationInbox.WaitError.timedOut {
+            return false
+        } catch NotificationInbox.WaitError.disconnected {
+            throw PrintError.disconnected
+        }
+    }
+
+    private func waitWhilePaused(_ inbox: NotificationInbox) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now + timings.flowTimeout
+        while inbox.flowFlags & PD01.pauseFlag != 0 {
+            if inbox.isDisconnected { throw PrintError.disconnected }
+            guard clock.now < deadline else {
+                throw PD01.problem(in: inbox.flowFlags).map(PrintError.printer) ?? .printerBusy
+            }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    private func send(_ command: PD01Command, on transport: some PrinterTransport) async throws {
+        do {
+            let limit = max(1, await transport.maximumWriteLength())
+            if command.bytes.count <= limit {
+                try await transport.writeCommand(command.bytes)
+            } else {
+                try await stream(command.bytes, on: transport)
+            }
+        } catch { throw PrintError.disconnected }
+    }
+
+    /// The printer reads a continuous stream, so a frame may span several writes.
+    private func stream(_ bytes: [UInt8], on transport: some PrinterTransport) async throws {
+        let size = max(1, await transport.maximumWriteLength())
+        for start in stride(from: 0, to: bytes.count, by: size) {
+            do { try await transport.writeCommandStream(Array(bytes[start..<min(start + size, bytes.count)])) }
+            catch { throw PrintError.disconnected }
+        }
+    }
+
+    private func pause(_ duration: Duration) async throws {
+        if duration > .zero { try await Task.sleep(for: duration) }
+    }
+}

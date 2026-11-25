@@ -24,6 +24,7 @@ A personal iPhone and Apple Vision Pro app for printing to an **MXW01 "cat" ther
 - **Brightness** and **Contrast**, from -100 to 100, applied before the picture is turned into dots. Blank paper stays blank and solid black stays solid. Contrast alone makes no difference in Text, as it bends the tones around the same mid-grey that Text cuts at.
 - **Use Comparison Picture** shows a gradient and a ball and block in the chosen style, labelled with the style, brightness and contrast. Print it once per style to compare them on paper.
 - Shows the connection and job status, a preview that matches the print exactly, and a darkness setting from 1 (pale grey) to 100 (solid black). Darkness is how hot the print head runs, so it shows on paper, not in the preview.
+- Prints to MXW01s, and experimentally to PD01s. The model comes from the name the printer gives itself; others are shown as unsupported.
 - Saves several printers, with names. **Printers** finds those nearby (closest first), and Identify prints a strip with a printer's name. Printing goes only to the active printer, which the app and share sheet share; the sheet lets you switch. With none saved, the first printer found is saved. Printer identifiers differ between devices, so each device keeps its own list.
 - Lets go of the printer after 10 seconds idle, or as soon as the app goes to the background, so another device can use it.
 - If the printer is off or busy with another device, asks you to switch it on and keeps trying for about 45 seconds. Printing starts by itself once it's found, and you can cancel. If it can't be reached, offers Try Again.
@@ -45,6 +46,7 @@ Packages/MXW01Kit/
   Tests/MXW01KitTests/       Tests, including a fake printer that stands in for Bluetooth
 PocketPrinter/Assets.xcassets  The app icon (iPhone, and a three-layer version for Vision Pro)
 tools/make_icon.py           Draws the icon. Run `python3 tools/make_icon.py` (needs Pillow) after changing it
+docs/PD01-protocol.md        How we talk to a PD01, which is not yet confirmed
 docs/MXW01-protocol.md       How the printer protocol works, and what's confirmed
 BRIEF.md                     The original brief and ways of working
 ```

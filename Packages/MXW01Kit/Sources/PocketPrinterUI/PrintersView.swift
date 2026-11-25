@@ -10,7 +10,7 @@ public struct PrintersView: View {
     @State private var removing: SavedPrinter?
 
     private enum Naming {
-        case adding(PrinterID), renaming(PrinterID)
+        case adding(PrinterID, PrinterModel), renaming(PrinterID)
     }
 
     /// `intensity` is the darkness used for Identify.
@@ -82,11 +82,16 @@ public struct PrintersView: View {
                     Image(systemName: "checkmark")
                         .opacity(saved.id == book.active?.id ? 1 : 0)
                         .accessibilityHidden(true)
-                    Text(saved.name).foregroundStyle(.primary)
+                    VStack(alignment: .leading) {
+                        Text(saved.name).foregroundStyle(.primary)
+                        Text(saved.model.rawValue).font(.footnote).foregroundStyle(.secondary)
+                    }
                     Spacer()
                 }
                 .contentShape(.rect)
             }
+            .accessibilityLabel(saved.name)
+            .accessibilityValue(saved.model.rawValue)
             .accessibilityAddTraits(saved.id == book.active?.id ? .isSelected : [])
             Menu {
                 Button("Identify", systemImage: "printer") { identify(saved.id, saved.name) }
@@ -116,14 +121,18 @@ public struct PrintersView: View {
                     .foregroundStyle(.secondary)
             }
             Spacer()
-            Button("Identify") { identify(found.id, name) }
-                .disabled(printer.isBusy)
-            if saved != nil {
+            if found.isSupported {
+                Button("Identify") { identify(found.id, name) }
+                    .disabled(printer.isBusy)
+            }
+            if !found.isSupported {
+                Text("Not supported").foregroundStyle(.secondary)
+            } else if saved != nil {
                 Text("Added").foregroundStyle(.secondary)
-            } else {
+            } else if let model = found.model {
                 Button("Add") {
-                    typedName = book.suggestedName
-                    naming = .adding(found.id)
+                    typedName = book.suggestedName(for: model)
+                    naming = .adding(found.id, model)
                 }
             }
         }
@@ -140,7 +149,7 @@ public struct PrintersView: View {
 
     private func saveName() {
         switch naming {
-        case .adding(let id): book.add(id, name: typedName)
+        case .adding(let id, let model): book.add(id, name: typedName, model: model)
         case .renaming(let id): book.rename(id, to: typedName)
         case nil: break
         }

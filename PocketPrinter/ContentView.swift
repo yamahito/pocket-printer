@@ -163,9 +163,10 @@ struct ContentView: View {
 
 private final class PreviewTransport: PrinterTransport {
     func setEventHandler(_ handler: @escaping @Sendable (TransportEvent) -> Void) async {}
-    func connect(to printer: PrinterID?, timeout: Duration) async throws(ConnectionError) -> PrinterID { throw .printerNotFound }
+    func connect(to printer: PrinterID?, timeout: Duration) async throws(ConnectionError) -> ConnectedPrinter { throw .printerNotFound }
     func findPrinters(for duration: Duration) async throws(ConnectionError) -> [DiscoveredPrinter] { [] }
     func writeCommand(_ bytes: [UInt8]) async throws(TransportError) {}
+    func writeCommandStream(_ bytes: [UInt8]) async throws(TransportError) {}
     func writeData(_ bytes: [UInt8]) async throws(TransportError) {}
     func maximumWriteLength() async -> Int { 20 }
     func disconnect() async {}
