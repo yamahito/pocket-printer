@@ -29,8 +29,27 @@ struct PD01Tests {
         #expect(try await run() == .completed)
         let ids = await printer.ids
         let rows = raster.bytes.count / 48
-        #expect(ids == [0xA3, 0xA4, 0xAF, 0xBE, 0xA6] + Array(repeating: 0xA2, count: rows) + [0xBD, 0xA1, 0xA1, 0xA6, 0xA3])
+        #expect(ids == [0xA3, 0xA4, 0xAF, 0xBE, 0xA6] + Array(repeating: 0xA2, count: rows) + [0xBD, 0xA1, 0xA6, 0xA3])
         #expect(await printer.rows == raster.bytes)
+    }
+
+    @Test("Given a finished print, then it feeds about as much paper as an MXW01")
+    func feed() async throws {
+        _ = try await run()
+        #expect(await printer.frames.filter { $0.id == 0xA1 }.map(\.payload) == [[32, 0]])
+    }
+
+    @Test("Given it sends the other messages recorded while printing, then the job carries on as usual")
+    func otherMessages() async throws {
+        let inbox = NotificationInbox()
+        for bytes: [UInt8] in [[0x51, 0x78, 0xD3, 1, 1, 0, 0x2D, 0xC3, 0xFF], [0x51, 0x78, 0xAE, 1, 1, 0, 0, 0, 0xFF]] {
+            #expect(PrinterNotification.all(in: bytes).count == 1)
+            inbox.handle(.notification(bytes))
+        }
+        #expect(inbox.flowFlags == 0)
+        await printer.setEventHandler(inbox.handle)
+        _ = try await printer.connect(to: nil, timeout: .seconds(1))
+        #expect(try await PD01Job(raster: raster, intensity: 93, timings: .fast).run(on: printer, inbox: inbox) == .completed)
     }
 
     @Test("Given the printer never answers, when I print, then nothing is printed and the app says it didn't reply")
@@ -111,6 +130,10 @@ struct PD01Tests {
     @Test("Replies recorded from a real PD01 are read", arguments: [
         ([0x51, 0x78, 0xA3, 0x01, 0x03, 0x00, 0x00, 0x00, 0xD7, 0x2B, 0xFF], false),
         ([0x51, 0x78, 0xA3, 0x01, 0x03, 0x00, 0x80, 0x01, 0x00, 0x1E, 0xFF], true),
+        ([0x51, 0x78, 0xA3, 0x01, 0x03, 0x00, 0x00, 0x00, 0xFD, 0xFD, 0xFF], false),
+        ([0x51, 0x78, 0xA3, 0x01, 0x03, 0x00, 0x80, 0x01, 0x1D, 0x4D, 0xFF], true),
+        ([0x51, 0x78, 0xA3, 0x01, 0x03, 0x00, 0x00, 0x01, 0x01, 0x12, 0xFF], false),
+        ([0x51, 0x78, 0xA3, 0x01, 0x03, 0x00, 0x80, 0x01, 0x0C, 0x3A, 0xFF], true),
     ] as [([UInt8], Bool)])
     func recorded(reply: (bytes: [UInt8], busy: Bool)) throws {
         let note = try #require(PrinterNotification.all(in: reply.bytes).first)

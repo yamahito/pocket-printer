@@ -52,6 +52,9 @@ enum PD01 {
     /// Bit in the flow-control flags that means "stop sending".
     static let pauseFlag: UInt8 = 0x10
 
+    /// Rows of paper fed after the picture, estimated from prints beside an MXW01, which feeds by itself.
+    static let finalFeed: UInt16 = 32
+
     /// 100 is 24500, about the "dark" setting other projects use. Not yet calibrated on paper.
     static func energy(for darkness: UInt8) -> UInt16 {
         UInt16(Darkness.clamped(Int(darkness))) * 245
@@ -98,7 +101,7 @@ struct PD01Job: Sendable {
 
         try await waitWhilePaused(inbox)
         inbox.discard(id: PD01.stateID)
-        for command in [PD01Command.speed(25), .feed(48), .feed(48), .latticeEnd, .state] {
+        for command in [PD01Command.speed(25), .feed(PD01.finalFeed), .latticeEnd, .state] {
             try await send(command, on: transport)
             try await pause(timings.betweenSetup)
         }

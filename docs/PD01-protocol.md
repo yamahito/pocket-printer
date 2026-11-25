@@ -1,6 +1,6 @@
 # PD01 protocol notes
 
-What the app sends to a PD01, and how sure we are. Confirmed on our own printer (2026-11-25): it advertises itself as `PD01`, ignores MXW01 commands, answers `A3`, and printed an Identify strip with the sequence below at darkness 93 (energy 22785). The rest is unconfirmed.
+What the app sends to a PD01, and how sure we are. Confirmed on our own printer (2026-11-25): it advertises itself as `PD01`, ignores MXW01 commands, answers `A3`, and printed an Identify strip, a photo and the test pattern at darkness 93 (energy 22785), with nothing visibly missing. The rest is unconfirmed.
 
 **Sources:** [yeicor/pd01printer](https://github.com/yeicor/pd01printer) (MIT), [rhnvrm/catprinter](https://github.com/rhnvrm/catprinter) (facts only; no licence found), and [velikodniy/meowprint's notes](https://github.com/velikodniy/meowprint) (MIT). meowprint warns that printers named PD01 come in variants with different job formats.
 
@@ -13,7 +13,7 @@ What the app sends to a PD01, and how sure we are. Confirmed on our own printer 
 1. `A3 00` (state), then wait for an `A3` reply. **Nothing else is sent without one.**
 2. `A4 32` (quality), `AF` energy, `BE 01` (mode), `A6` lattice start.
 3. One `A2` per row, 15 ms apart, stopping while the printer asks us to pause.
-4. `BD 19` (speed 25), `A1 30 00` twice (feed 96 rows), `A6` lattice end, `A3 00`.
+4. `BD 19` (speed 25), `A1 20 00` (feed 32 rows), `A6` lattice end, `A3 00`.
 5. Ask `A3` again every 0.5 s until it stops being busy, then wait 2 s before letting go.
 
 ## Where sources disagree, or we're guessing
@@ -24,8 +24,10 @@ What the app sends to a PD01, and how sure we are. Confirmed on our own printer 
 | Energy scale | Darkness × 245, so 100 is 24500. The PD01 projects use `FFFF`; we start lower to spare the head. **To be calibrated** |
 | `BD` | Speed, per meowprint. The PD01 projects call it feed and send 1–25 |
 | Flow control | `AE`: `10` = pause, `00` = carry on. Low bits may mean no paper (`01`), overheated (`04`), low battery (`08`); they are only believed once the printer has stayed paused for 30 s |
-| `A3` reply | Three bytes. Recorded: `00 00 D7` before a job, `80 01 00` straight after. Bit 7 of the first is taken as busy, as in meowprint's flags. The other two look like one number, high byte first (215, then 256), perhaps tenths of a degree; not used |
+| Final feed | 32 rows. 96 left roughly 8 mm (about 64 rows) more paper than an MXW01, measured from a photo, so approximate. **To be confirmed on paper** |
+| `D3` | Sent by itself while printing: one byte, recorded rising `19 23 28 2D` (photo or pattern) and `19 1E`. Perhaps head temperature in degrees, in steps of 5; ignored |
+| `A3` reply | Three bytes. Recorded: `00 00 D7`, `00 00 FD`, `00 01 01` before a job and `80 01 00`, `80 01 1D`, `80 01 0C` straight after (three jobs, always this way round). Bit 7 of the first is taken as busy, as in meowprint's flags. The other two look like one number, high byte first (215–285), perhaps tenths of a degree; not used |
 
 ## To record from our printer
 
-The whole console log of a normal print, one with no paper, and how long the paper moves after the last row.
+A print with no paper; a job that waits for the busy flag to clear (the recorded jobs were made before the app did so); how long the paper moves after the last row.
