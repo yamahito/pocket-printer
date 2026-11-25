@@ -45,8 +45,12 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
     private var disconnectRequested = false
     /// The only printer a connect may use; nil accepts the first MXW01 seen.
     private var wanted: UUID?
+    /// How many devices that aren't printers Find saw: none at all means the scan itself isn't working.
+    private var otherDevices: Set<UUID> = []
     /// Sightings, while finding printers.
     private var scan: PrinterScan?
+    /// Every printer we have asked to connect to, so none is left connected by mistake.
+    private var attempted: [UUID: CBPeripheral] = [:]
     /// Held so that a printer just found can be connected to.
     private var seen: [UUID: CBPeripheral] = [:]
 
@@ -77,6 +81,8 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
         let seconds = timeout.inSeconds
         do {
             try await powerOn()
+            // Let go of any other printer first, and wait, so its goodbye can't be taken for this one's.
+            await disconnect()
 
             let foundKnownPrinter = await onQueue { () -> Bool in
                 self.wanted = printer.flatMap { UUID(uuidString: $0.rawValue) }
@@ -102,6 +108,7 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
                 try await run(.connect, timeout: seconds, timeoutError: ConnectionError.printerUnavailable) {
                     self.disconnectRequested = false
                     self.peripheral?.delegate = self
+                    self.attempted[self.peripheral!.identifier] = self.peripheral
                     self.central?.connect(self.peripheral!)
                 }
             } catch {
@@ -115,7 +122,7 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
                 }
                 try await run(.characteristics, timeout: timeouts.setup, timeoutError: ConnectionError.notAnMXW01) {
                     guard let service = self.peripheral?.services?.first(where: { Self.serviceUUIDs.contains($0.uuid) }) else {
-                        self.finish(.services, ConnectionError.notAnMXW01)
+                        self.finish(.characteristics, ConnectionError.notAnMXW01)
                         return
                     }
                     self.peripheral?.discoverCharacteristics([Self.controlUUID, Self.notifyUUID, Self.dataUUID], for: service)
@@ -149,7 +156,9 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
             throw .bluetoothOff
         }
         await onQueue {
+            log.notice("Find: starting; still held: \(self.held.map { $0.name ?? "unnamed" }.joined(separator: ", "), privacy: .public)")
             self.scan = PrinterScan()
+            self.otherDevices = []
             // Repeated sightings keep the signal strength up to date.
             self.central?.scanForPeripherals(withServices: nil, options: [CBCentralManagerScanOptionAllowDuplicatesKey: true])
         }
@@ -157,7 +166,9 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
         return await onQueue {
             self.central?.stopScan()
             defer { self.scan = nil }
-            return self.scan?.results ?? []
+            let results = self.scan?.results ?? []
+            log.notice("Find: \(results.map { "\($0.label) \($0.signal.map(String.init) ?? "?")" }.joined(separator: "; "), privacy: .public); \(self.otherDevices.count) other devices seen")
+            return results
         }
     }
 
@@ -191,6 +202,12 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
 
     public func disconnect() async {
         await onQueue { self.cancelConnection() }
+        // It only advertises again once the link has really closed.
+        for _ in 0..<40 {
+            guard await onQueue({ !self.held.isEmpty }) else { return }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        log.notice("A printer hasn't disconnected after 2 seconds")
     }
 
     // MARK: Helpers (queue)
@@ -233,11 +250,11 @@ public final class BluetoothPrinterTransport: NSObject, PrinterTransport, @unche
         disconnectRequested = true
         central?.stopScan()
         failPendingStep(ConnectionError.printerUnavailable)
-        if let peripheral, peripheral.state != .disconnected {
-            central?.cancelPeripheralConnection(peripheral)
-        }
+        for peripheral in held { central?.cancelPeripheralConnection(peripheral) }
         resetLink()
     }
+
+    private var held: [CBPeripheral] { attempted.values.filter { $0.state != .disconnected } }
 
     private func resetLink() {
         control = nil
@@ -307,7 +324,10 @@ extension BluetoothPrinterTransport: CBCentralManagerDelegate {
         let advertisedServices = advertisementData[CBAdvertisementDataServiceUUIDsKey] as? [CBUUID] ?? []
         let name = peripheral.name ?? advertisementData[CBAdvertisementDataLocalNameKey] as? String
         let model = name.flatMap(PrinterModel.init(advertisedName:))
-        guard model != nil || advertisedServices.contains(where: Self.serviceUUIDs.contains) else { return }
+        guard model != nil || advertisedServices.contains(where: Self.serviceUUIDs.contains) else {
+            if scan != nil { otherDevices.insert(peripheral.identifier) }
+            return
+        }
         if scan != nil {
             scan?.saw(PrinterID(peripheral.identifier.uuidString), name: name, signal: RSSI.intValue)
             seen[peripheral.identifier] = peripheral
@@ -322,15 +342,23 @@ extension BluetoothPrinterTransport: CBCentralManagerDelegate {
     }
 
     public func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        guard peripheral == self.peripheral else {
+            central.cancelPeripheralConnection(peripheral)
+            return
+        }
         log.notice("Connected to \(peripheral.name ?? "unnamed", privacy: .public); max write \(peripheral.maximumWriteValueLength(for: .withoutResponse))")
         finish(.connect)
     }
 
     public func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        guard peripheral == self.peripheral else { return }
         finish(.connect, ConnectionError.printerUnavailable)
     }
 
     public func centralManager(_ central: CBCentralManager, didDisconnectPeripheral peripheral: CBPeripheral, error: Error?) {
+        log.notice("Disconnected from \(peripheral.name ?? "unnamed", privacy: .public)")
+        // A late goodbye from a printer we have since switched away from says nothing about this one.
+        guard peripheral == self.peripheral else { return }
         let wasRequested = disconnectRequested
         failPendingStep(ConnectionError.printerUnavailable)
         resetLink()

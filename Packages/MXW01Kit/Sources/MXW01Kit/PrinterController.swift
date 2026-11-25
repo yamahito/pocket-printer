@@ -215,7 +215,7 @@ public final class PrinterController {
     }
 
     public func disconnect() async {
-        guard connection != .disconnected else { return }
+        // Even if we think nothing is connected: a printer held by mistake is hidden from every device.
         await transport.disconnect()
         connection = .disconnected
     }

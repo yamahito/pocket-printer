@@ -160,6 +160,25 @@ struct ChoosingPrinterTests {
         #expect(DiscoveredPrinter(id: PrinterID("0E1F-c3a9"), name: "MXW01", signal: -40).label == "MXW01 · C3A9")
     }
 
+    @Test("Given the app wrongly believes it has lost a printer, when I tap Find, then it is let go anyway, or it would stay hidden")
+    func findReleasesAStaleLink() async {
+        await transport.update { $0.claimsDisconnectedAfterDataChunks = 3 }
+        let controller = makeController()
+        await controller.print(raster, intensity: 50)
+        #expect(controller.connection == .disconnected)
+        await controller.find()
+        #expect(await transport.isConnected == false)
+    }
+
+    @Test("Given the app wrongly believes it has lost a printer, when it goes to the background, then it is let go anyway")
+    func backgroundReleasesAStaleLink() async {
+        await transport.update { $0.claimsDisconnectedAfterDataChunks = 3 }
+        let controller = makeController()
+        await controller.print(raster, intensity: 50)
+        await controller.enteredBackground()
+        #expect(await transport.isConnected == false)
+    }
+
     // MARK: Identify
 
     @Test("When I tap Identify, then that printer prints a short strip with its name and is let go, and nothing is saved")

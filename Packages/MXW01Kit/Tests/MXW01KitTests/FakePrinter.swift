@@ -23,6 +23,8 @@ actor FakePrinter: PrinterTransport {
         var dataWriteDelay: Duration?
         var nearby: [DiscoveredPrinter] = []
         var name: String? = "MXW01"
+        /// Says the link was lost part-way, while really still holding it.
+        var claimsDisconnectedAfterDataChunks: Int?
         var findError: ConnectionError?
         var findDelay: Duration?
     }
@@ -98,6 +100,10 @@ actor FakePrinter: PrinterTransport {
         if let delay = behaviour.dataWriteDelay { try? await Task.sleep(for: delay) }
         guard isConnected else { throw .disconnected }
         writes.append(.data(bytes))
+        if let limit = behaviour.claimsDisconnectedAfterDataChunks, dataWrites.count >= limit {
+            handler?(.disconnected)
+            throw .disconnected
+        }
         if let limit = behaviour.disconnectsAfterDataChunks, dataWrites.count >= limit {
             isConnected = false
             handler?(.disconnected)
