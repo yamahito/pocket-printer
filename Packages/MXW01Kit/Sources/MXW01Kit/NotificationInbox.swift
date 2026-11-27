@@ -71,6 +71,11 @@ public final class NotificationInbox: Sendable {
         state.withLock { _ = $0.pending.removeValue(forKey: id) }
     }
 
+    /// Removes and returns every reply with this ID that has arrived and nobody waited for.
+    func take(id: UInt8) -> [PrinterNotification] {
+        state.withLock { $0.pending.removeValue(forKey: id) ?? [] }
+    }
+
     func next(_ id: CommandID, timeout: Duration) async throws -> PrinterNotification {
         try await next(id: id.rawValue, timeout: timeout)
     }

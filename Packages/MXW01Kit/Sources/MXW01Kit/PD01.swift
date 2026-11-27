@@ -49,6 +49,8 @@ public enum PD01Command: Equatable, Sendable {
 enum PD01 {
     static let stateID: UInt8 = 0xA3
     static let flowID: UInt8 = 0xAE
+    /// Sent by itself; `01` was recorded from a real PD01 printing with no paper.
+    static let paperID: UInt8 = 0xD2
     /// Bit in the flow-control flags that means "stop sending".
     static let pauseFlag: UInt8 = 0x10
 
@@ -83,6 +85,7 @@ struct PD01Job: Sendable {
     func run(on transport: some PrinterTransport, inbox: NotificationInbox) async throws -> PrintOutcome {
         // Nothing else is sent unless it answers, in case this is another kind of printer.
         inbox.discard(id: PD01.stateID)
+        inbox.discard(id: PD01.paperID)
         try await send(.state, on: transport)
         guard try await state(from: inbox) != nil else { throw PrintError.noPD01Reply }
 
@@ -107,6 +110,9 @@ struct PD01Job: Sendable {
         }
         let finished = try await waitUntilNotBusy(on: transport, inbox: inbox)
         try await pause(timings.settle)
+        if inbox.take(id: PD01.paperID).contains(where: { $0.payload.first == 0x01 }) {
+            throw PrintError.printer(.outOfPaper)
+        }
         return finished ? .completed : .completedWithoutConfirmation
     }
 
