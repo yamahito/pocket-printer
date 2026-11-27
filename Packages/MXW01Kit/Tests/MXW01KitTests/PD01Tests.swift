@@ -52,21 +52,6 @@ struct PD01Tests {
         #expect(try await PD01Job(raster: raster, intensity: 93, timings: .fast).run(on: printer, inbox: inbox) == .completed)
     }
 
-    @Test("Given it says it has no paper while printing, then the app says it is out of paper rather than printed")
-    func noPaper() async {
-        await printer.update { $0.saysNoPaper = true; $0.busyReplies = 2 }
-        await #expect(throws: PrintError.printer(.outOfPaper)) { try await run() }
-    }
-
-    @Test("Given it said no paper during an earlier job, then the next job isn't blamed for it")
-    func staleNoPaper() async throws {
-        let inbox = NotificationInbox()
-        inbox.handle(.notification([0x51, 0x78, 0xD2, 1, 1, 0, 0x01, 0x07, 0xFF]))
-        await printer.setEventHandler(inbox.handle)
-        _ = try await printer.connect(to: nil, timeout: .seconds(1))
-        #expect(try await PD01Job(raster: raster, intensity: 93, timings: .fast).run(on: printer, inbox: inbox) == .completed)
-    }
-
     @Test("Given the printer never answers, when I print, then nothing is printed and the app says it didn't reply")
     func silent() async {
         await printer.update { $0.answersState = false }

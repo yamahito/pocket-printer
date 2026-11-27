@@ -26,9 +26,8 @@ What the app sends to a PD01, and how sure we are. Confirmed on our own printer 
 | Flow control | `AE`: `10` = pause, `00` = carry on. Low bits may mean no paper (`01`), overheated (`04`), low battery (`08`); they are only believed once the printer has stayed paused for 30 s |
 | Final feed | 64 rows (8 mm). 96 left a long tail; 32 left the last row at the tear edge. Nothing is fed before a print: the blank paper above a picture is what sat between the head and the tear edge after the last tear, so it can only shrink if the printer can pull paper back (`A0` on some cat printers; untried). **To be confirmed on paper** |
 | `D3` | Sent by itself while printing: one byte, recorded rising `19 23 28 2D` (photo or pattern) and `19 1E`. Perhaps head temperature in degrees, in steps of 5; ignored |
-| `D2` | Sent by itself. `01` was recorded once, during a print with no paper (2026-11-27), and never in a normal print. The app then says "Out of paper." once the job ends. The `A3` replies and `AE` flags in that job looked normal |
 | `A3` reply | Three bytes. Recorded: `00 00 D7`, `00 00 FD`, `00 01 01` before a job and `80 01 00`, `80 01 1D`, `80 01 0C` straight after (three jobs, always this way round). Bit 7 of the first is taken as busy, as in meowprint's flags. The other two look like one number, high byte first (215–285), perhaps tenths of a degree; not used |
 
 ## To record from our printer
 
-A second print with no paper, to confirm `D2 01`. Waiting for the busy flag to clear was confirmed on 2026-11-27 (4–15 busy replies per job).
+A print with no paper; a job that waits for the busy flag to clear (the recorded jobs were made before the app did so); how long the paper moves after the last row.
