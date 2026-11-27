@@ -20,6 +20,17 @@ public struct MonochromeImage: Equatable, Sendable {
         set { pixels[y * Self.width + x] = newValue }
     }
 
+    /// One image after another, top to bottom, with `gap` blank rows between them.
+    static func stacked(_ images: [MonochromeImage], gap: Int) -> MonochromeImage {
+        let blank = Array(repeating: false, count: width * gap)
+        var pixels: [Bool] = []
+        for (index, image) in images.enumerated() {
+            if index > 0 { pixels += blank }
+            pixels += image.pixels
+        }
+        return MonochromeImage(height: pixels.count / width, pixels: pixels)
+    }
+
     public func rotated180() -> MonochromeImage {
         var copy = self
         copy.pixels.reverse()

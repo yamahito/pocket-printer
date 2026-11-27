@@ -61,4 +61,12 @@ public enum ComparisonPicture {
         place(Dither.apply(mode, to: tone.apply(to: picture)), pictureRows)
         return image
     }
+
+    /// Blank rows between one style and the next.
+    static let styleGap = 24
+
+    /// The comparison picture once in every style, in menu order, for Print Style Comparison.
+    public static func everyStyle(tone: Tone) -> MonochromeImage {
+        MonochromeImage.stacked(DitherMode.allCases.map { make(mode: $0, tone: tone) }, gap: styleGap)
+    }
 }

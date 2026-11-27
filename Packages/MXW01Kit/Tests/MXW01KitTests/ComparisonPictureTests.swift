@@ -9,14 +9,13 @@ struct ComparisonPictureTests {
         range.flatMap { y in (0..<MonochromeImage.width).map { image[$0, y] } }
     }
 
-    @Test("Given the comparison picture, then it shows the gradient and the ball-and-block picture in the selected style",
+    @Test("The comparison picture shows the gradient and the ball-and-block picture in the given style",
           arguments: DitherMode.allCases)
     func showsBothParts(mode: DitherMode) {
-        let composer = PrintComposer(mode: mode)
-        composer.useComparisonPicture()
-        #expect(rows(composer.preview, ComparisonPicture.gradientRows) == Dither.apply(mode, to: ComparisonPicture.gradient))
-        #expect(rows(composer.preview, ComparisonPicture.pictureRows) == Dither.apply(mode, to: ComparisonPicture.picture))
-        #expect(rows(composer.preview, ComparisonPicture.labelRows).contains(true))
+        let image = ComparisonPicture.make(mode: mode, tone: Tone())
+        #expect(rows(image, ComparisonPicture.gradientRows) == Dither.apply(mode, to: ComparisonPicture.gradient))
+        #expect(rows(image, ComparisonPicture.pictureRows) == Dither.apply(mode, to: ComparisonPicture.picture))
+        #expect(rows(image, ComparisonPicture.labelRows).contains(true))
     }
 
     @Test("Its label says the style, brightness and contrast",
@@ -45,55 +44,32 @@ struct ComparisonPictureTests {
         }
     }
 
-    @Test("Given the comparison picture, when I change style, brightness or contrast, then the picture and its label follow")
+    @Test("When brightness or contrast change, then the picture and its label follow")
     func follows() {
-        let composer = PrintComposer()
-        composer.useComparisonPicture()
-        let first = composer.preview
-        composer.mode = .bayer
-        let second = composer.preview
-        composer.tone = Tone(brightness: 30)
-        let third = composer.preview
-        composer.tone = Tone(brightness: 30, contrast: 30)
-        for (a, b) in [(first, second), (second, third), (third, composer.preview)] {
+        let first = ComparisonPicture.make(mode: .floydSteinberg, tone: Tone())
+        let second = ComparisonPicture.make(mode: .floydSteinberg, tone: Tone(brightness: 30))
+        let third = ComparisonPicture.make(mode: .floydSteinberg, tone: Tone(brightness: 30, contrast: 30))
+        for (a, b) in [(first, second), (second, third)] {
             #expect(rows(a, ComparisonPicture.labelRows) != rows(b, ComparisonPicture.labelRows))
             #expect(rows(a, ComparisonPicture.pictureRows) != rows(b, ComparisonPicture.pictureRows))
         }
-        #expect(composer.preview.height == first.height)
+        #expect(third.height == first.height)
     }
 
-    @Test("Given the comparison picture, when I tap Print, then it prints as one normal 1-bit job at the chosen darkness, the same size for every style",
-          arguments: DitherMode.allCases)
-    func printsAsOneJob(mode: DitherMode) async {
-        let composer = PrintComposer(mode: mode)
-        composer.useComparisonPicture()
-        let printer = FakePrinter()
-        let book = PrinterBook(defaults: UserDefaults(suiteName: "test.\(UUID().uuidString)")!)
-        let controller = PrinterController(transport: printer, book: book, timings: .fast)
-        await controller.print(composer.raster, intensity: 77)
-        #expect(await printer.dataSent == PrintRaster(composer.preview).bytes)
-        #expect(await printer.dataSent.count == 228 * 48)
-        let commands = await printer.commandIDs
-        #expect(commands.filter { $0 == 0xA9 }.count == 1)
-        let writes = await printer.writes
-        #expect(writes.contains(.command(Command.setIntensity(77).bytes)))
-        #expect(writes.contains(.command(Command.printRequest(lineCount: 228).bytes)))
-    }
-
-    @Test("Given the comparison picture, then it isn't turned, and a chosen picture or the test pattern replaces it")
-    func replaced() async {
-        let composer = PrintComposer()
-        #expect(!composer.hasChosenPicture)
-        composer.useComparisonPicture()
-        let before = composer.preview
-        #expect(!composer.hasChosenPicture)
-        await composer.turn()
-        #expect(composer.preview == before)
-        await composer.load(TestImages.make(width: 384, height: 40) { _, _ in TestImages.black })
-        #expect(composer.hasChosenPicture)
-        composer.useComparisonPicture()
-        #expect(composer.preview == before)
-        composer.useTestPattern()
-        #expect(composer.preview == TestPattern.make())
+    @Test("Every style comes once, in menu order, each with the same brightness and contrast, with blank paper between")
+    func everyStyle() {
+        let tone = Tone(brightness: 25, contrast: -10)
+        let strip = ComparisonPicture.everyStyle(tone: tone)
+        let one = ComparisonPicture.make(mode: .floydSteinberg, tone: tone).height
+        let step = one + ComparisonPicture.styleGap
+        #expect(strip.height == DitherMode.allCases.count * step - ComparisonPicture.styleGap)
+        for (index, mode) in DitherMode.allCases.enumerated() {
+            let part = ComparisonPicture.make(mode: mode, tone: tone)
+            let top = index * step
+            #expect(rows(strip, top..<(top + one)) == rows(part, 0..<one), "\(mode)")
+            if index > 0 {
+                #expect(!rows(strip, (top - ComparisonPicture.styleGap)..<top).contains(true))
+            }
+        }
     }
 }

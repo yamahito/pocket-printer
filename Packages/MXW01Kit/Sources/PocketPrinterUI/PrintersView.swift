@@ -5,6 +5,7 @@ import SwiftUI
 public struct PrintersView: View {
     let printer: PrinterController
     let intensity: UInt8
+    @Binding var tone: Tone
     @State private var naming: Naming?
     @State private var typedName = ""
     @State private var removing: SavedPrinter?
@@ -13,10 +14,12 @@ public struct PrintersView: View {
         case adding(PrinterID, PrinterModel), renaming(PrinterID)
     }
 
-    /// `intensity` is the darkness used for Identify.
-    public init(printer: PrinterController, intensity: UInt8) {
+    /// `intensity` is the darkness for Identify and test prints; `tone` is the shared brightness and contrast,
+    /// used by Print Style Comparison.
+    public init(printer: PrinterController, intensity: UInt8, tone: Binding<Tone>) {
         self.printer = printer
         self.intensity = intensity
+        _tone = tone
     }
 
     private var book: PrinterBook { printer.book }
@@ -55,6 +58,16 @@ public struct PrintersView: View {
                     Text("No printers found. Check they're switched on, nearby and not in use by another device. If you're controlling this iPhone from a Mac, unlock it and try on the iPhone itself.")
                 } else {
                     Text("Closest first. A printer in use by another device can't be found. Identify prints a short strip with the printer's name.")
+                }
+            }
+
+            if !book.printers.isEmpty {
+                Section {
+                    ToneControls(tone: $tone)
+                } header: {
+                    Text("Style comparison")
+                } footer: {
+                    Text("Print Style Comparison, in a printer's options, prints one picture in every style with this brightness and contrast. They're the same as on the main screen.")
                 }
             }
         }
@@ -98,6 +111,14 @@ public struct PrintersView: View {
             Menu {
                 Button("Identify", systemImage: "printer") { identify(saved.id, saved.name) }
                     .disabled(printer.isBusy)
+                Button("Print Test Pattern", systemImage: "squareshape.split.2x2") {
+                    Task { await printer.printTestPattern(on: saved.id, name: saved.name, intensity: intensity) }
+                }
+                .disabled(printer.isBusy)
+                Button("Print Style Comparison", systemImage: "circle.lefthalf.filled") {
+                    Task { await printer.printStyleComparison(on: saved.id, name: saved.name, tone: tone, intensity: intensity) }
+                }
+                .disabled(printer.isBusy)
                 Button("Rename", systemImage: "pencil") {
                     typedName = saved.name
                     naming = .renaming(saved.id)

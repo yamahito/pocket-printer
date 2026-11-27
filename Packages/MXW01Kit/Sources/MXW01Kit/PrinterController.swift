@@ -131,7 +131,22 @@ public final class PrinterController {
 
     /// Prints a short strip with `name` on one printer, without making it the active one.
     public func identify(_ id: PrinterID, name: String, intensity: UInt8) async {
-        await perform(Request(raster: PrintRaster(IdentifyStrip.make(name)), intensity: intensity, printer: (id, name)))
+        await printBuiltIn(IdentifyStrip.make(name), on: id, name: name, intensity: intensity)
+    }
+
+    /// Prints the test pattern on one printer, without making it the active one.
+    public func printTestPattern(on id: PrinterID, name: String, intensity: UInt8) async {
+        await printBuiltIn(TestPattern.make(), on: id, name: name, intensity: intensity)
+    }
+
+    /// Prints the comparison picture in every style on one printer, without making it the active one.
+    public func printStyleComparison(on id: PrinterID, name: String, tone: Tone, intensity: UInt8) async {
+        await printBuiltIn(ComparisonPicture.everyStyle(tone: tone), on: id, name: name, intensity: intensity)
+    }
+
+    /// A built-in print for one printer, which is let go straight afterwards.
+    private func printBuiltIn(_ image: MonochromeImage, on id: PrinterID, name: String, intensity: UInt8) async {
+        await perform(Request(raster: PrintRaster(image), intensity: intensity, printer: (id, name)))
     }
 
     /// Looks for nearby printers, filling `found`.

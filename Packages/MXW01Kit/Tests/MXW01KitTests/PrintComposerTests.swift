@@ -11,10 +11,12 @@ struct PrintComposerTests {
         return TestImages.RGBA(r: level, g: level, b: level, a: 255)
     }
 
-    @Test("Before any image is chosen, the preview is the test pattern")
-    func startsWithTestPattern() {
+    @Test("Before any picture is chosen, there is nothing to print or turn")
+    func startsWithNothing() {
         let composer = PrintComposer()
-        #expect(composer.preview == TestPattern.make())
+        #expect(composer.source == .nothing)
+        #expect(!composer.hasChosenPicture)
+        #expect(composer.preview.height == 0)
     }
 
     @Test("Given I've chosen an image, then the preview shows the dithered result exactly as it will print")
@@ -50,7 +52,8 @@ struct PrintComposerTests {
         let composer = PrintComposer()
         await composer.load(Data("hello".utf8))
         #expect(composer.errorMessage == ImageError.unreadable.message)
-        #expect(composer.preview == TestPattern.make())
+        #expect(!composer.hasChosenPicture)
+        #expect(composer.preview.height == 0)
     }
 
     @Test("Choosing a good image after a bad one clears the error")
@@ -59,15 +62,6 @@ struct PrintComposerTests {
         await composer.load(Data("hello".utf8))
         await composer.load(gradient)
         #expect(composer.errorMessage == nil)
-    }
-
-    @Test("Going back to the test pattern shows it again")
-    func backToTestPattern() async {
-        let composer = PrintComposer()
-        await composer.load(gradient)
-        composer.useTestPattern()
-        #expect(composer.preview == TestPattern.make())
-        #expect(composer.notice == nil)
     }
 
     @Test("Given I've chosen an image, when I tap Print, then exactly the previewed image is sent to the printer")
@@ -171,10 +165,11 @@ struct PrintComposerTests {
         #expect(!composer.isLoading)
     }
 
-    @Test("Rotate does nothing to the test pattern")
-    func rotateTestPattern() async {
+    @Test("Rotate does nothing before a picture is chosen")
+    func rotateNothing() async {
         let composer = PrintComposer()
         await composer.turn()
-        #expect(composer.preview == TestPattern.make())
+        #expect(!composer.hasChosenPicture)
+        #expect(composer.preview.height == 0)
     }
 }

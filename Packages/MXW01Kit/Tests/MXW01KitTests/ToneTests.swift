@@ -67,13 +67,6 @@ struct ToneTests {
         #expect(composer.preview == before)
     }
 
-    @Test("Brightness and contrast never change the built-in test pattern")
-    func testPatternUnchanged() {
-        let composer = PrintComposer()
-        composer.tone = Tone(brightness: -80, contrast: 80)
-        #expect(composer.preview == TestPattern.make())
-    }
-
     @Test("Given I set brightness and contrast, when I next open the app or share sheet, then they are kept")
     func kept() {
         #expect(settings.tone == Tone())

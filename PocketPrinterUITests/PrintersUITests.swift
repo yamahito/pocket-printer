@@ -99,4 +99,25 @@ final class PrintersUITests: XCTestCase {
         app.alerts.buttons["Cancel"].tap()
         XCTAssertTrue(app.buttons["Kitchen"].isSelected, "Identify doesn't change the active printer")
     }
+
+    func testTestPrintsAskForThatPrinterOnThePrintersScreen() {
+        let app = launch("-demoTwoSaved")
+        app.buttons["printersLink"].tap()
+        XCTAssertTrue(app.buttons["Study"].waitForExistence(timeout: 5))
+        for print in ["Print Test Pattern", "Print Style Comparison"] {
+            app.buttons["Options for Study"].tap()
+            capture("Options", app)
+            app.buttons[print].tap()
+            XCTAssertTrue(app.alerts["Switch on Study"].waitForExistence(timeout: 10), "\(print): \(app.debugDescription)")
+            app.alerts.buttons["Cancel"].tap()
+            XCTAssertTrue(app.buttons["Kitchen"].isSelected, "\(print) doesn't change the active printer")
+        }
+    }
+
+    func testNoStyleComparisonSettingsWithoutAPrinter() {
+        let app = launch("-demoPrinters")
+        app.buttons["printersLink"].tap()
+        XCTAssertTrue(app.buttons["findPrinters"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.sliders["brightnessSlider"].exists, "Nothing to print a comparison on yet")
+    }
 }

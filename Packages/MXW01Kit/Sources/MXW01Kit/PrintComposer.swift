@@ -1,21 +1,22 @@
 import Foundation
 import Observation
 
-/// Holds what will be printed: the test pattern, the comparison picture or a chosen image, the dithering mode, and the
-/// preview. What you see in the preview is exactly what gets sent to the printer.
+/// Holds what will be printed: a chosen image, the dithering mode, and the preview.
+/// What you see in the preview is exactly what gets sent to the printer.
 @MainActor
 @Observable
 public final class PrintComposer {
     public enum Source: Equatable, Sendable {
-        case testPattern
-        case comparison
+        /// No picture chosen yet: nothing to print.
+        case nothing
         case image(PreparedImage)
     }
 
-    public private(set) var source: Source = .testPattern
+    public private(set) var source: Source = .nothing
     public var mode: DitherMode { didSet { updatePreview() } }
-    /// Brightness and contrast, for pictures but not the test pattern.
+    /// Brightness and contrast.
     public var tone: Tone { didSet { if tone != oldValue { updatePreview() } } }
+    /// Empty (no rows) until a picture is chosen.
     public private(set) var preview: MonochromeImage
     /// Something worth knowing about the chosen image, such as it being cut short.
     public private(set) var notice: String?
@@ -40,7 +41,7 @@ public final class PrintComposer {
         self.mode = mode
         self.tone = tone
         self.rotatesLandscape = rotatesLandscape
-        preview = TestPattern.make()
+        preview = MonochromeImage(height: 0)
     }
 
     /// Changes the setting and starts afresh, forgetting any turns by hand.
@@ -59,7 +60,7 @@ public final class PrintComposer {
         await prepare(choice)
     }
 
-    /// A picture of the user's own, which can be turned.
+    /// A picture of the user's own, which can be printed and turned.
     public var hasChosenPicture: Bool {
         if case .image = source { true } else { false }
     }
@@ -103,26 +104,9 @@ public final class PrintComposer {
         return nil
     }
 
-    public func useTestPattern() { useBuiltIn(.testPattern) }
-
-    /// The gradient and picture for comparing styles on paper.
-    public func useComparisonPicture() { useBuiltIn(.comparison) }
-
-    private func useBuiltIn(_ builtIn: Source) {
-        request += 1  // drop anything still being prepared
-        preparing = nil
-        isLoading = false
-        source = builtIn
-        chosen = nil
-        notice = nil
-        errorMessage = nil
-        updatePreview()
-    }
-
     private func updatePreview() {
         switch source {
-        case .testPattern: preview = TestPattern.make()
-        case .comparison: preview = ComparisonPicture.make(mode: mode, tone: tone)
+        case .nothing: preview = MonochromeImage(height: 0)
         case .image(let prepared): preview = MonochromeImage(tone.apply(to: prepared.grey), mode: mode)
         }
     }

@@ -26,7 +26,7 @@ struct ContentView: View {
             Form {
                 Section("Printer") {
                     NavigationLink {
-                        PrintersView(printer: printer, intensity: Darkness.clamped(intensity))
+                        PrintersView(printer: printer, intensity: Darkness.clamped(intensity), tone: toneBinding)
                     } label: {
                         LabeledContent("Printing to", value: printer.book.active?.name ?? "First one found")
                     }
@@ -43,21 +43,6 @@ struct ContentView: View {
                     } label: {
                         Label("Choose File", systemImage: "folder")
                     }
-                    if composer.source != .comparison {
-                        Button {
-                            composer.useComparisonPicture()
-                        } label: {
-                            Label("Use Comparison Picture", systemImage: "circle.lefthalf.filled")
-                        }
-                        .accessibilityIdentifier("useComparison")
-                    }
-                    if composer.source != .testPattern {
-                        Button {
-                            composer.useTestPattern()
-                        } label: {
-                            Label("Use Test Pattern", systemImage: "squareshape.split.2x2")
-                        }
-                    }
                 } header: {
                     Text("Image")
                 } footer: {
@@ -70,18 +55,12 @@ struct ContentView: View {
 
                 Section("Preview") {
                     PicturePreview(composer: composer)
-                    if composer.source != .testPattern {
-                        Picker("Style", selection: $composer.mode) {
-                            ForEach(DitherMode.allCases, id: \.self) { Text($0.label) }
-                        }
-                        .accessibilityIdentifier("stylePicker")
+                    Picker("Style", selection: $composer.mode) {
+                        ForEach(DitherMode.allCases, id: \.self) { Text($0.label) }
                     }
-                    if composer.hasChosenPicture {
-                        Toggle("Turn Landscape to Fit", isOn: $rotateLandscape)
-                    }
-                    if composer.source != .testPattern {
-                        ToneControls(tone: toneBinding)
-                    }
+                    .accessibilityIdentifier("stylePicker")
+                    Toggle("Turn Landscape to Fit", isOn: $rotateLandscape)
+                    ToneControls(tone: toneBinding)
                 }
 
                 Section {
@@ -100,7 +79,7 @@ struct ContentView: View {
             .navigationTitle("Pocket Printer")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                PrintToolbarItem(isEnabled: !printer.isBusy && !composer.isLoading) {
+                PrintToolbarItem(isEnabled: composer.hasChosenPicture && !printer.isBusy && !composer.isLoading) {
                     let raster = composer.raster
                     Task { await printer.print(raster, intensity: Darkness.clamped(intensity)) }
                 }

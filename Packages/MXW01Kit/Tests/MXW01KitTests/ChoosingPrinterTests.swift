@@ -224,6 +224,47 @@ struct ChoosingPrinterTests {
         #expect(await transport.isConnected == false)
     }
 
+    // MARK: Test prints
+
+    @Test("When I tap Print Test Pattern for a saved printer, then that printer prints the test pattern at the current darkness and is let go, and the active printer stays the same")
+    func printTestPattern() async {
+        saveBoth()
+        let controller = makeController()
+        await controller.printTestPattern(on: study, name: "Study", intensity: 61)
+        #expect(await transport.connectRequests == [study])
+        #expect(await transport.dataSent == PrintRaster(TestPattern.make()).bytes)
+        let writes = await transport.writes
+        #expect(writes.contains(.command(Command.setIntensity(61).bytes)))
+        #expect(await transport.isConnected == false)
+        #expect(controller.job == .finished(.completed))
+        #expect(book.active?.id == kitchen)
+    }
+
+    @Test("When I tap Print Style Comparison for a saved printer, then it prints the picture in every style with the chosen brightness and contrast, as one job, and is let go")
+    func printStyleComparison() async {
+        saveBoth()
+        let tone = Tone(brightness: 25, contrast: 25)
+        let controller = makeController()
+        await controller.printStyleComparison(on: study, name: "Study", tone: tone, intensity: 61)
+        #expect(await transport.connectRequests == [study])
+        #expect(await transport.dataSent == PrintRaster(ComparisonPicture.everyStyle(tone: tone)).bytes)
+        #expect(await transport.commandIDs.filter { $0 == 0xA9 }.count == 1)
+        #expect(await transport.isConnected == false)
+        #expect(book.active?.id == kitchen)
+    }
+
+    @Test("Given a test print can't reach the printer, when I tap Try Again, then it tries that printer again with the same print")
+    func testPrintRetry() async {
+        saveBoth()
+        await transport.update { $0.connectResults = Array(repeating: .failure(.printerUnavailable), count: 3) }
+        let controller = makeController()
+        await controller.printTestPattern(on: study, name: "Study", intensity: 50)
+        #expect(controller.promptTitle == "Couldn't reach Study")
+        await controller.retry()
+        #expect(await transport.connectRequests == [study, study, study, study])
+        #expect(await transport.dataSent == PrintRaster(TestPattern.make()).bytes)
+    }
+
     @Test("The strip has the name in black on white, fits the paper however long it is, and leaves a margin")
     func strip() {
         for name in ["K", "A very long printer name that could never fit at full size on narrow paper"] {

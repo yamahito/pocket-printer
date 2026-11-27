@@ -1,6 +1,6 @@
 import XCTest
 
-/// Styles, brightness, contrast and the comparison picture, on the app's own screen.
+/// Styles, brightness and contrast, on the app's own screen and the Printers screen.
 @MainActor
 final class StylesUITests: XCTestCase {
     private let app = XCUIApplication()
@@ -30,14 +30,9 @@ final class StylesUITests: XCTestCase {
         add(attachment)
     }
 
-    func testComparingStylesAndKeepingTheSettings() {
+    func testChoosingStylesAndKeepingTheSettings() {
         continueAfterFailure = false
-        launch("-demoReset")
-        XCTAssertFalse(app.sliders["brightnessSlider"].exists, "Nothing to adjust on the test pattern")
-        app.buttons["useComparison"].tap()
-        capture("Comparison")
-        XCTAssertFalse(app.buttons["rotateButton"].exists, "The comparison picture isn't turned")
-        XCTAssertTrue(app.navigationBars.buttons["printButton"].isEnabled)
+        launch("-demoReset", "-demoTwoSaved")
 
         // Given nothing has been changed, the style is Photo; the others are in order.
         let style = app.buttons["stylePicker"]
@@ -64,21 +59,27 @@ final class StylesUITests: XCTestCase {
 
         app.terminate()
         launch()
-        app.buttons["useComparison"].tap()
         scroll(to: style)
         XCTAssertTrue("\(style.label) \(style.value ?? "")".contains("Crisp"), style.debugDescription)
         scroll(to: contrast)
         XCTAssertEqual([value("brightnessSlider"), value("contrastSlider")], saved)
 
-        app.buttons["resetTone"].tap()
-        XCTAssertFalse(app.buttons["resetTone"].isEnabled)
+        // The Printers screen has the same brightness and contrast, for the style comparison.
+        let printers = app.buttons["printersLink"]
+        for _ in 0..<6 where !(printers.exists && printers.isHittable) { app.swipeDown() }
+        printers.tap()
+        let reset = app.buttons["resetTone"]
+        scroll(to: reset)
+        XCTAssertEqual([value("brightnessSlider"), value("contrastSlider")], saved)
+        capture("Printers screen")
+        reset.tap()
+        XCTAssertFalse(reset.isEnabled)
+
+        // And a change there shows on the main screen.
+        app.navigationBars.buttons.firstMatch.tap()
+        scroll(to: contrast)
         XCTAssertNotEqual(value("brightnessSlider"), saved[0])
         XCTAssertNotEqual(value("contrastSlider"), saved[1])
-
-        // Back to the test pattern.
-        let testPattern = app.buttons["Use Test Pattern"]
-        for _ in 0..<6 where !(testPattern.exists && testPattern.isHittable) { app.swipeDown() }
-        testPattern.tap()
-        XCTAssertTrue(testPattern.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["resetTone"].isEnabled)
     }
 }
