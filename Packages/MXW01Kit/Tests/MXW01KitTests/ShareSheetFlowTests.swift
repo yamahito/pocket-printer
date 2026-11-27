@@ -21,6 +21,18 @@ struct ShareSheetFlowTests {
         try #require(condition())
     }
 
+    @Test("Given the printer has no paper, when I print from the sheet, then it asks for paper, and Cancel leaves the sheet open")
+    func outOfPaper() async {
+        await printer.update { $0.statusReply = NotificationTests.statusPacket(flag: 1, errorCode: 1) }
+        let flow = makeFlow()
+        await flow.load(photo)
+        await flow.print()
+        guard case .outOfPaper = flow.printer.prompt else { Issue.record("no out-of-paper prompt"); return }
+        await flow.printer.cancelPrint()
+        #expect(!flow.shouldClose)
+        #expect(flow.printer.job == .idle)
+    }
+
     @Test("Given I share an image, then the sheet shows it with the saved style")
     func usesSavedStyle() async throws {
         settings.ditherMode = .threshold

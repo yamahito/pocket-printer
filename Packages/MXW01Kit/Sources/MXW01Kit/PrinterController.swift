@@ -25,6 +25,8 @@ public final class PrinterController {
         /// Every attempt failed.
         case unreachable
         case bluetooth(ConnectionError)
+        /// The printer says it has no paper.
+        case outOfPaper(printer: String)
     }
 
     public private(set) var connection: Connection = .disconnected
@@ -40,6 +42,8 @@ public final class PrinterController {
             case .bluetoothOff, .bluetoothUnauthorized, .bluetoothUnsupported: return .bluetooth(error)
             case .notAnMXW01, .unsupportedModel: return nil
             }
+        case .failed(.printer(.outOfPaper)):
+            return .outOfPaper(printer: targetName ?? "the printer")
         default:
             return nil
         }
@@ -54,6 +58,7 @@ public final class PrinterController {
         case .unreachable: return "Couldn't reach \(name)"
         case .bluetooth(.bluetoothOff): return "Bluetooth is off"
         case .bluetooth: return "Bluetooth isn't available"
+        case .outOfPaper: return "Out of paper"
         }
     }
 
@@ -206,7 +211,14 @@ public final class PrinterController {
         Task { await transport.disconnect() }
     }
 
-    /// Closes the "couldn't reach" or Bluetooth dialogue.
+    /// Cancel in the out-of-paper dialogue: gives up on the job and lets go of the printer.
+    public func cancelPrint() async {
+        dismissPrompt()
+        idleTask?.cancel()
+        await disconnect()
+    }
+
+    /// Closes the "couldn't reach", out-of-paper or Bluetooth dialogue.
     public func dismissPrompt() {
         guard let prompt, prompt != .switchOn else { return }
         job = .idle
