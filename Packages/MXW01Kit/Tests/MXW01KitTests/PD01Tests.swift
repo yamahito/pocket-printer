@@ -33,10 +33,10 @@ struct PD01Tests {
         #expect(await printer.rows == raster.bytes)
     }
 
-    @Test("Given a finished print, then it feeds about as much paper as an MXW01")
+    @Test("Given a finished print, then it feeds enough to clear the tear edge")
     func feed() async throws {
         _ = try await run()
-        #expect(await printer.frames.filter { $0.id == 0xA1 }.map(\.payload) == [[32, 0]])
+        #expect(await printer.frames.filter { $0.id == 0xA1 }.map(\.payload) == [[64, 0]])
     }
 
     @Test("Given it sends the other messages recorded while printing, then the job carries on as usual")

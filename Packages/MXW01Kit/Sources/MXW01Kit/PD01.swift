@@ -52,8 +52,8 @@ enum PD01 {
     /// Bit in the flow-control flags that means "stop sending".
     static let pauseFlag: UInt8 = 0x10
 
-    /// Rows of paper fed after the picture, estimated from prints beside an MXW01, which feeds by itself.
-    static let finalFeed: UInt16 = 32
+    /// Rows of paper fed after the picture. 32 left the last row at the tear edge; 96 wasted about 8 mm.
+    static let finalFeed: UInt16 = 64
 
     /// 100 is 24500, about the "dark" setting other projects use. Not yet calibrated on paper.
     static func energy(for darkness: UInt8) -> UInt16 {
