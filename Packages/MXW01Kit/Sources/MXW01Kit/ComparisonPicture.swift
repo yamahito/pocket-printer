@@ -1,3 +1,5 @@
+import CoreGraphics
+
 /// A gradient and a picture for comparing styles on paper. Everything is in the same place
 /// whatever the style, and a label says how it was made.
 public enum ComparisonPicture {
@@ -5,6 +7,8 @@ public enum ComparisonPicture {
     static let gradientRows = 36..<84
     static let pictureRows = 92..<220
     private static let height = 228
+    static let labelSize: CGFloat = 24
+    static let labelMinimumSize: CGFloat = 14
 
     static let gradient = GreyImage(
         width: MonochromeImage.width, height: gradientRows.count,
@@ -51,7 +55,7 @@ public enum ComparisonPicture {
                 image[index % MonochromeImage.width, rows.lowerBound + index / MonochromeImage.width] = true
             }
         }
-        let text = StripText.draw(label(mode: mode, tone: tone), size: 24, minimumSize: 14, height: labelRows.count)
+        let text = StripText.draw(label(mode: mode, tone: tone), size: labelSize, minimumSize: labelMinimumSize, height: labelRows.count)
         place(Dither.apply(.threshold, to: text), labelRows)
         place(Dither.apply(mode, to: tone.apply(to: gradient)), gradientRows)
         place(Dither.apply(mode, to: tone.apply(to: picture)), pictureRows)

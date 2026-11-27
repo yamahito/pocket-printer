@@ -126,3 +126,11 @@ Mode `02` works, but real 1-bit printing looked clearly better, so the app doesn
 ## Busy and unavailable
 
 While another device is connected, the MXW01 doesn't advertise, and connecting to it by its identifier doesn't complete. The app treats an 8-second connect timeout as **unavailable**: the printer is either switched off or in use elsewhere, and from Bluetooth alone these look the same. It retries 5 times, 3 seconds apart, and then says which of the two it might be.
+
+## 1-bit styles on paper
+
+✅ Printed on a real MXW01 on 2026-11-27, at darkness 93, using the comparison picture: Photo, Crisp, Pattern, Text, then Photo again, then brightness +25 and contrast +25.
+
+- All four styles kept the sky, the floor and solid black. Crisp gave the cleanest light areas and was the user's favourite. Pattern's regular texture shows clearly. Text keeps only the darkest shapes, as expected.
+- The first and fifth prints (both Photo) looked the same, so the comparison isn't skewed by where a print falls in the run.
+- Brightness +25 visibly lightened the mid-tones, and contrast +25 visibly separated the lights from the darks.

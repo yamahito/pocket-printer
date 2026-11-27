@@ -34,6 +34,17 @@ struct ComparisonPictureTests {
         }
     }
 
+    @Test("Given any style, brightness and contrast, then the label prints whole, not cut short",
+          arguments: DitherMode.allCases)
+    func labelIsWhole(mode: DitherMode) {
+        for brightness in stride(from: -100, through: 100, by: 5) {
+            for contrast in stride(from: -100, through: 100, by: 5) {
+                let label = ComparisonPicture.label(mode: mode, tone: Tone(brightness: brightness, contrast: contrast))
+                #expect(StripText.fits(label, size: ComparisonPicture.labelSize, minimumSize: ComparisonPicture.labelMinimumSize), "\(label)")
+            }
+        }
+    }
+
     @Test("Given the comparison picture, when I change style, brightness or contrast, then the picture and its label follow")
     func follows() {
         let composer = PrintComposer()
