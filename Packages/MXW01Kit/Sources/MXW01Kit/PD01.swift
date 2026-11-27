@@ -65,6 +65,11 @@ enum PD01 {
         (statePayload.first ?? 0) & 0x80 != 0
     }
 
+    /// Whether a state reply says there's no paper. Seen set on a real PD01 with the paper taken out.
+    static func hasNoPaper(_ statePayload: [UInt8]) -> Bool {
+        (statePayload.first ?? 0) & 0x01 != 0
+    }
+
     /// Why it paused, if it says. These meanings are unconfirmed, so only used once it has stopped.
     static func problem(in flags: UInt8) -> PrinterProblem? {
         if flags & 0x01 != 0 { return .outOfPaper }
@@ -84,7 +89,8 @@ struct PD01Job: Sendable {
         // Nothing else is sent unless it answers, in case this is another kind of printer.
         inbox.discard(id: PD01.stateID)
         try await send(.state, on: transport)
-        guard try await state(from: inbox) != nil else { throw PrintError.noPD01Reply }
+        guard let ready = try await state(from: inbox) else { throw PrintError.noPD01Reply }
+        if PD01.hasNoPaper(ready) { throw PrintError.printer(.outOfPaper) }
 
         let setup: [PD01Command] = [.quality, .energy(PD01.energy(for: intensity)), .mode, .latticeStart]
         for command in setup {
@@ -106,21 +112,23 @@ struct PD01Job: Sendable {
             try await pause(timings.betweenSetup)
         }
         let finished = try await waitUntilNotBusy(on: transport, inbox: inbox)
+        if let finished, PD01.hasNoPaper(finished) { throw PrintError.printer(.outOfPaper) }
         try await pause(timings.settle)
-        return finished ? .completed : .completedWithoutConfirmation
+        return finished != nil ? .completed : .completedWithoutConfirmation
     }
 
-    /// Keeps asking until it stops being busy. False if it doesn't answer or takes too long.
-    private func waitUntilNotBusy(on transport: some PrinterTransport, inbox: NotificationInbox) async throws -> Bool {
+    /// Keeps asking until it stops being busy, and returns its last answer.
+    /// Nil if it doesn't answer or takes too long.
+    private func waitUntilNotBusy(on transport: some PrinterTransport, inbox: NotificationInbox) async throws -> [UInt8]? {
         let clock = ContinuousClock()
         let deadline = clock.now + timings.completionTimeout(lines: raster.lineCount)
         while let payload = try await state(from: inbox) {
-            if !PD01.isBusy(payload) { return true }
-            guard clock.now < deadline else { return false }
+            if !PD01.isBusy(payload) { return payload }
+            guard clock.now < deadline else { return nil }
             try await pause(timings.statusPollInterval)
             try await send(.state, on: transport)
         }
-        return false
+        return nil
     }
 
     /// Its answer to a state request, or nil if it doesn't give one.

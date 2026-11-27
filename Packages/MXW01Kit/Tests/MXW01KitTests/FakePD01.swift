@@ -13,6 +13,10 @@ actor FakePD01: PrinterTransport {
         var flagAfterRow: (row: Int, flags: UInt8)?
         var resumesAfter: Duration?
         var disconnectsAfterRow: Int?
+        /// Answers state requests with the replies recorded from a real PD01 with no paper.
+        var hasNoPaper = false
+        /// Has paper at the start but reports none at the end.
+        var runsOutOfPaper = false
     }
     private var behaviour = Behaviour()
     private(set) var stream: [UInt8] = []
@@ -63,7 +67,12 @@ actor FakePD01: PrinterTransport {
                 let busy = isFinal && behaviour.busyReplies > 0
                 if busy { behaviour.busyReplies -= 1 }
                 // Both recorded on 2026-11-25.
-                notify(0xA3, busy ? [0x80, 0x01, 0x00] : [0x00, 0x00, 0xD7])
+                if behaviour.hasNoPaper || (isFinal && behaviour.runsOutOfPaper) {
+                    // Recorded on 2026-11-27 with the paper taken out: before a job, then at its end.
+                    notify(0xA3, isFinal ? [0x11, 0x03, 0xE1] : [0x01, 0x03, 0xE1])
+                } else {
+                    notify(0xA3, busy ? [0x80, 0x01, 0x00] : [0x00, 0x00, 0xD7])
+                }
             }
         case 0xA2:
             if paused { rowsWhilePaused += 1 }

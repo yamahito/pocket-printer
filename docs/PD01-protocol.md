@@ -10,11 +10,11 @@ What the app sends to a PD01, and how sure we are. Confirmed on our own printer 
 
 ## What we send
 
-1. `A3 00` (state), then wait for an `A3` reply. **Nothing else is sent without one.**
+1. `A3 00` (state), then wait for an `A3` reply. **Nothing else is sent without one, or if it says there's no paper.**
 2. `A4 32` (quality), `AF` energy, `BE 01` (mode), `A6` lattice start.
 3. One `A2` per row, 15 ms apart, stopping while the printer asks us to pause.
 4. `BD 19` (speed 25), `A1 40 00` (feed 64 rows), `A6` lattice end, `A3 00`.
-5. Ask `A3` again every 0.5 s until it stops being busy, then wait 2 s before letting go.
+5. Ask `A3` again every 0.5 s until it stops being busy. If that last reply says no paper, the job fails as out of paper; otherwise wait 2 s before letting go.
 
 ## Where sources disagree, or we're guessing
 
@@ -26,8 +26,8 @@ What the app sends to a PD01, and how sure we are. Confirmed on our own printer 
 | Flow control | `AE`: `10` = pause, `00` = carry on. Low bits may mean no paper (`01`), overheated (`04`), low battery (`08`); they are only believed once the printer has stayed paused for 30 s |
 | Final feed | 64 rows (8 mm). 96 left a long tail; 32 left the last row at the tear edge. Nothing is fed before a print: the blank paper above a picture is what sat between the head and the tear edge after the last tear, so it can only shrink if the printer can pull paper back (`A0` on some cat printers; untried). **To be confirmed on paper** |
 | `D3` | Sent by itself while printing: one byte, recorded rising `19 23 28 2D` (photo or pattern) and `19 1E`. Perhaps head temperature in degrees, in steps of 5; ignored |
-| `A3` reply | Three bytes. Recorded: `00 00 D7`, `00 00 FD`, `00 01 01` before a job and `80 01 00`, `80 01 1D`, `80 01 0C` straight after (three jobs, always this way round). Bit 7 of the first is taken as busy, as in meowprint's flags. The other two look like one number, high byte first (215–285), perhaps tenths of a degree; not used |
+| `A3` reply | Three bytes. First byte: bit 7 (`80`) = busy, seen straight after every job until it finishes (4–15 replies, 2026-11-27). Bit 0 (`01`) = no paper, seen with the paper taken out (`01 03 E1` before the job, `11 03 E1` at its end, 2026-11-27); the app then says "Out of paper." and, before a job, sends nothing more. `10` may be the same pause as `AE`. The other two bytes vary from reply to reply (`00 D7`, `01 06`, `03 E1`…); meaning unknown, not used |
 
 ## To record from our printer
 
-A print with no paper; a job that waits for the busy flag to clear (the recorded jobs were made before the app did so); how long the paper moves after the last row.
+What happens if the paper runs out part-way through a long print. The share sheet's lines don't appear in Xcode's console for the app, so share-sheet prints need Console.app or the extension's own scheme.
