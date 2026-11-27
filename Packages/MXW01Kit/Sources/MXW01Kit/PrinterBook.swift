@@ -37,15 +37,18 @@ public final class PrinterBook {
     private enum Key {
         static let printers = "savedPrinters"
         static let active = "activePrinterID"
+        static let batteries = "printerBatteries"
         /// Where versions before the printer list remembered their one printer.
         static let legacy = "lastPrinterID"
     }
 
     /// Every key this class writes.
-    static let keys: Set<String> = [Key.printers, Key.active]
+    static let keys: Set<String> = [Key.printers, Key.active, Key.batteries]
 
     public private(set) var printers: [SavedPrinter] = []
     private var activeID: PrinterID?
+    /// The last battery reading from each saved printer, kept apart from the printers themselves.
+    private var batteries: [PrinterID: BatteryReading] = [:]
 
     public var active: SavedPrinter? {
         printers.first { $0.id == activeID } ?? printers.first
@@ -70,6 +73,20 @@ public final class PrinterBook {
         let active = defaults.string(forKey: Key.active).map(PrinterID.init)
         if saved != printers { printers = saved }
         if active != activeID { activeID = active }
+        let readings = defaults.data(forKey: Key.batteries)
+            .flatMap { try? JSONDecoder().decode([String: BatteryReading].self, from: $0) } ?? [:]
+        let batteries = Dictionary(uniqueKeysWithValues: readings.map { (PrinterID($0.key), $0.value) })
+        if batteries != self.batteries { self.batteries = batteries }
+    }
+
+    /// The battery as a saved printer last reported it, if it ever has.
+    public func battery(for id: PrinterID) -> BatteryReading? {
+        batteries[id]
+    }
+
+    /// Keeps a saved printer's latest battery reading. Does nothing for a printer that isn't saved.
+    public func recordBattery(_ reading: BatteryReading, for id: PrinterID) {
+        change { if index(of: id) != nil { batteries[id] = reading } }
     }
 
     /// What a new printer is called unless another name is typed.
@@ -114,6 +131,7 @@ public final class PrinterBook {
     public func remove(_ id: PrinterID) {
         change {
             printers.removeAll { $0.id == id }
+            batteries[id] = nil
             if activeID == id { activeID = printers.first?.id }
         }
     }
@@ -132,6 +150,8 @@ public final class PrinterBook {
     private func save() {
         defaults.set(try? JSONEncoder().encode(printers), forKey: Key.printers)
         defaults.set(activeID?.rawValue, forKey: Key.active)
+        let readings = Dictionary(uniqueKeysWithValues: batteries.map { ($0.key.rawValue, $0.value) })
+        defaults.set(try? JSONEncoder().encode(readings), forKey: Key.batteries)
     }
 
     private func index(of id: PrinterID) -> Int? { printers.firstIndex { $0.id == id } }

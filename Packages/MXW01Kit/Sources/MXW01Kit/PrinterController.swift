@@ -95,6 +95,8 @@ public final class PrinterController {
     @ObservationIgnored private var idleTask: Task<Void, Never>?
     @ObservationIgnored private var connectTask: Task<Bool, Never>?
     @ObservationIgnored private var lastRequest: Request?
+    @ObservationIgnored private var batteryCheck: Task<Void, Never>?
+    private let now: @Sendable () -> Date
 
     public init(
         transport: any PrinterTransport,
@@ -105,8 +107,10 @@ public final class PrinterController {
         maxConnectAttempts: Int = 5,
         firstConnectTimeout: Duration = .seconds(4),
         connectTimeout: Duration = .seconds(8),
-        findDuration: Duration = .seconds(5)
+        findDuration: Duration = .seconds(5),
+        now: @escaping @Sendable () -> Date = { Date() }
     ) {
+        self.now = now
         self.transport = transport
         self.book = book
         self.findDuration = findDuration
@@ -152,6 +156,7 @@ public final class PrinterController {
     /// Looks for nearby printers, filling `found`.
     public func find() async {
         guard !isBusy else { return }
+        await stopBatteryCheck()
         isFinding = true
         defer { isFinding = false }
         idleTask?.cancel()
@@ -173,6 +178,8 @@ public final class PrinterController {
 
     private func perform(_ request: Request) async {
         guard !isBusy else { return }
+        // A print takes over from a battery check.
+        await stopBatteryCheck()
         lastRequest = request
         idleTask?.cancel()
         // Decided once, so a job goes to the printer it was sent to whatever is chosen meanwhile.
@@ -193,15 +200,20 @@ public final class PrinterController {
         }
 
         job = .printing
-        do {
-            job = .finished(try await send(request))
-        } catch let error as PrintError {
+        let result: Result<PrintOutcome, Error>
+        do { result = .success(try await send(request)) } catch { result = .failure(error) }
+        // Whatever happened, the printer may have said how its battery is.
+        recordBattery()
+        switch result {
+        case .success(let outcome):
+            job = .finished(outcome)
+        case .failure(let error as PrintError):
             job = .failed(error)
             if error == .disconnected {
                 connection = .disconnected
                 return
             }
-        } catch {
+        case .failure:
             job = .failed(.disconnected)
         }
         if request.printer == nil {
@@ -241,6 +253,7 @@ public final class PrinterController {
 
     /// Call when the app moves to the background, so other devices can use the printer.
     public func enteredBackground() async {
+        await stopBatteryCheck()
         idleTask?.cancel()
         await disconnect()
     }
@@ -249,6 +262,60 @@ public final class PrinterController {
         // Even if we think nothing is connected: a printer held by mistake is hidden from every device.
         await transport.disconnect()
         connection = .disconnected
+    }
+
+    // MARK: Battery
+
+    /// Quietly reads the active printer's battery: one short try, no dialogue whatever happens,
+    /// and the printer is let go straight afterwards. If it can't be reached, the last reading stays.
+    public func checkBattery() async {
+        book.reload()
+        guard batteryCheck == nil, !isBusy, connection == .disconnected, let target = book.active?.id else { return }
+        let check = Task { await self.readBattery(of: target) }
+        batteryCheck = check
+        await check.value
+        batteryCheck = nil
+    }
+
+    /// Makes another saved printer the active one, and reads its battery.
+    public func activate(_ id: PrinterID) async {
+        guard id != book.active?.id, book.printer(id) != nil else { return }
+        book.activate(id)
+        await checkBattery()
+    }
+
+    private func readBattery(of target: PrinterID) async {
+        await installEventHandler()
+        do throws(ConnectionError) {
+            let printer = try await transport.connect(to: target, timeout: firstConnectTimeout)
+            if !Task.isCancelled, let model = try? self.model(of: printer) {
+                connectedPrinter = printer.id
+                inbox.reset()
+                let request: (bytes: [UInt8], replyID: UInt8) = switch model {
+                case .mxw01: (Command.getStatus.bytes, CommandID.getStatus.rawValue)
+                case .pd01: (PD01Command.state.bytes, PD01.stateID)
+                }
+                try? await transport.writeCommand(request.bytes)
+                _ = try? await inbox.next(id: request.replyID, timeout: timings.replyTimeout)
+                if !Task.isCancelled { recordBattery() }
+            }
+        } catch {
+            // Off, out of range or in use elsewhere: say nothing.
+        }
+        await transport.disconnect()
+    }
+
+    /// Ends a battery check early and waits until it has let go of the printer.
+    private func stopBatteryCheck() async {
+        guard let check = batteryCheck else { return }
+        check.cancel()
+        await transport.disconnect()  // abandons a connection attempt in progress
+        await check.value
+    }
+
+    private func recordBattery() {
+        guard let id = connectedPrinter, let seen = inbox.takeBattery() else { return }
+        book.recordBattery(BatteryReading(percent: seen.percent, isLow: seen.isLow, seen: now()), for: id)
     }
 
     // MARK: Private

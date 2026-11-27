@@ -28,7 +28,12 @@ struct ContentView: View {
                     NavigationLink {
                         PrintersView(printer: printer, intensity: Darkness.clamped(intensity), tone: toneBinding)
                     } label: {
-                        LabeledContent("Printing to", value: printer.book.active?.name ?? "First one found")
+                        LabeledContent("Printing to") {
+                            HStack(spacing: 6) {
+                                Text(printer.book.active?.name ?? "First one found")
+                                if let active = printer.book.active { BatteryBadge(printer.book.battery(for: active.id)) }
+                            }
+                        }
                     }
                     .accessibilityIdentifier("printersLink")
                     LabeledContent("Connection", value: printer.connection.label)

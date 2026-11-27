@@ -120,4 +120,24 @@ final class PrintersUITests: XCTestCase {
         XCTAssertTrue(app.buttons["findPrinters"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.sliders["brightnessSlider"].exists, "Nothing to print a comparison on yet")
     }
+
+    func testBatteryLevelsAfterPrinterNames() {
+        let app = launch("-demoTwoSaved")
+        let link = app.buttons["printersLink"]
+        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        XCTAssertTrue(link.label.contains("Kitchen") && link.label.contains("86%"), link.label)
+        XCTAssertFalse(link.label.contains("last seen"), "Last seen is only on the Printers screen")
+        capture("Main screen battery", app)
+
+        link.tap()
+        let kitchen = app.buttons["Kitchen"]
+        XCTAssertTrue(kitchen.waitForExistence(timeout: 5))
+        let kitchenValue = kitchen.value as? String ?? ""
+        XCTAssertTrue(kitchenValue.contains("Battery 86%"), kitchenValue)
+        XCTAssertFalse(kitchenValue.contains("last seen"), "Heard from just now")
+        let studyValue = app.buttons["Study"].value as? String ?? ""
+        XCTAssertTrue(studyValue.contains("Battery 15%"), studyValue)
+        XCTAssertTrue(studyValue.contains("last seen 3 hours ago"), studyValue)
+        capture("Printers battery", app)
+    }
 }

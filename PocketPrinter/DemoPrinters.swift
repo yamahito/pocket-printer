@@ -3,7 +3,7 @@ import Foundation
 import MXW01Kit
 
 /// Pretend printers for UI tests: the simulator has no Bluetooth.
-/// Launch with `-demoPrinters` to start with none saved, `-demoTwoSaved` to start with two,
+/// Launch with `-demoPrinters` to start with none saved, `-demoTwoSaved` to start with two (with battery readings),
 /// or `-demoReset` to clear them and the style, brightness and contrast.
 enum DemoPrinters {
     @MainActor
@@ -16,6 +16,10 @@ enum DemoPrinters {
         if arguments.contains("-demoTwoSaved") {
             book.add(DemoTransport.far, name: "Study")
             book.add(DemoTransport.near, name: "Kitchen")
+            // Kitchen was heard from just now; Study three hours ago, when it was nearly flat.
+            book.recordBattery(BatteryReading(percent: 86, isLow: false, seen: Date()), for: DemoTransport.near)
+            book.recordBattery(
+                BatteryReading(percent: 15, isLow: false, seen: Date().addingTimeInterval(-(3 * 60 + 5) * 60)), for: DemoTransport.far)
         }
         if arguments.contains("-demoReset") {
             let settings = SharedSettings(defaults: defaults)

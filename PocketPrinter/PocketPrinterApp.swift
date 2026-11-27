@@ -18,6 +18,7 @@ struct PocketPrinterApp: App {
             } else if phase == .active {
                 // The share sheet may have switched printer.
                 printer.book.reload()
+                Task { await printer.checkBattery() }
             }
         }
     }

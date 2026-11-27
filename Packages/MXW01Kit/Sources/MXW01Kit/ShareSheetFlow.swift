@@ -65,6 +65,11 @@ public final class ShareSheetFlow {
         shouldClose = true
     }
 
+    /// Call when the sheet appears: quietly reads the active printer's battery.
+    public func sheetOpened() async {
+        await printer.checkBattery()
+    }
+
     /// Call when the sheet goes away for any reason.
     public func sheetClosed() async {
         printer.cancelConnecting()

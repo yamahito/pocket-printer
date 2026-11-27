@@ -91,22 +91,27 @@ public struct PrintersView: View {
     private func savedRow(_ saved: SavedPrinter) -> some View {
         HStack {
             Button {
-                book.activate(saved.id)
+                Task { await printer.activate(saved.id) }
             } label: {
                 HStack {
                     Image(systemName: "checkmark")
                         .opacity(saved.id == book.active?.id ? 1 : 0)
                         .accessibilityHidden(true)
                     VStack(alignment: .leading) {
-                        Text(saved.name).foregroundStyle(.primary)
+                        HStack(spacing: 6) {
+                            Text(saved.name).foregroundStyle(.primary)
+                            BatteryBadge(book.battery(for: saved.id))
+                        }
                         Text(saved.model.rawValue).font(.footnote).foregroundStyle(.secondary)
+                        BatteryLastSeen(book.battery(for: saved.id))
                     }
                     Spacer()
                 }
                 .contentShape(.rect)
             }
             .accessibilityLabel(saved.name)
-            .accessibilityValue(saved.model.rawValue)
+            .accessibilityValue([saved.model.rawValue, BatteryBadge.spoken(book.battery(for: saved.id))]
+                .compactMap { $0 }.joined(separator: ", "))
             .accessibilityAddTraits(saved.id == book.active?.id ? .isSelected : [])
             Menu {
                 Button("Identify", systemImage: "printer") { identify(saved.id, saved.name) }
@@ -199,14 +204,24 @@ public struct PrintingToRow: View {
         let book = printer.book
         if let active = book.active {
             if book.printers.count > 1 {
-                Picker("Printing to", selection: Binding(get: { active.id }, set: { book.activate($0) })) {
-                    ForEach(book.printers) { Text($0.name).tag($0.id) }
-                }
-                .disabled(printer.isBusy)
-                .accessibilityIdentifier("printingTo")
-            } else {
-                LabeledContent("Printing to", value: active.name)
+                HStack {
+                    Picker("Printing to", selection: Binding(get: { active.id }, set: { id in
+                        Task { await printer.activate(id) }
+                    })) {
+                        ForEach(book.printers) { Text($0.name).tag($0.id) }
+                    }
+                    .disabled(printer.isBusy)
                     .accessibilityIdentifier("printingTo")
+                    BatteryBadge(book.battery(for: active.id))
+                }
+            } else {
+                LabeledContent("Printing to") {
+                    HStack(spacing: 6) {
+                        Text(active.name)
+                        BatteryBadge(book.battery(for: active.id))
+                    }
+                }
+                .accessibilityIdentifier("printingTo")
             }
         }
     }

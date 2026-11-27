@@ -27,6 +27,8 @@ actor FakePrinter: PrinterTransport {
         var claimsDisconnectedAfterDataChunks: Int?
         var findError: ConnectionError?
         var findDelay: Duration?
+        /// Makes connecting take this long; a disconnect meanwhile abandons it, as on the real transport.
+        var connectDelay: Duration?
     }
     private var behaviour = Behaviour()
 
@@ -36,6 +38,7 @@ actor FakePrinter: PrinterTransport {
     private(set) var connectTimeouts: [Duration] = []
     private(set) var disconnectCount = 0
     private(set) var isConnected = false
+    private var disconnectCalls = 0
 
     private var handler: (@Sendable (TransportEvent) -> Void)?
 
@@ -65,6 +68,11 @@ actor FakePrinter: PrinterTransport {
     func connect(to printer: PrinterID?, timeout: Duration) async throws(ConnectionError) -> ConnectedPrinter {
         connectRequests.append(printer)
         connectTimeouts.append(timeout)
+        if let delay = behaviour.connectDelay {
+            let abandoned = disconnectCalls
+            try? await Task.sleep(for: delay)
+            if disconnectCalls != abandoned { throw .printerUnavailable }
+        }
         let result = behaviour.connectResults.isEmpty
             ? .success(printer ?? PrinterID("fake-printer"))
             : behaviour.connectResults.removeFirst()
@@ -113,6 +121,7 @@ actor FakePrinter: PrinterTransport {
     func maximumWriteLength() -> Int { behaviour.maximumWriteLength }
 
     func disconnect() {
+        disconnectCalls += 1
         if isConnected { disconnectCount += 1 }
         isConnected = false
     }

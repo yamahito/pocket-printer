@@ -17,6 +17,7 @@ public final class NotificationInbox: Sendable {
         var nextKey = 0
         var disconnected = false
         var flowFlags: UInt8 = 0
+        var battery: BatteryObservation?
     }
 
     private let state = Mutex(State())
@@ -42,8 +43,21 @@ public final class NotificationInbox: Sendable {
     var flowFlags: UInt8 { state.withLock { $0.flowFlags } }
     var isDisconnected: Bool { state.withLock { $0.disconnected } }
 
+    /// What the latest status reply said about the battery, if one has come since the last call.
+    func takeBattery() -> BatteryObservation? {
+        state.withLock { state in
+            defer { state.battery = nil }
+            return state.battery
+        }
+    }
+
     private func deliver(_ note: PrinterNotification, isPD01: Bool) {
         let waiter: Waiter? = state.withLock { state in
+            if isPD01, note.id == PD01.stateID {
+                state.battery = BatteryObservation.pd01(statePayload: note.payload) ?? state.battery
+            } else if !isPD01, note.id == CommandID.getStatus.rawValue {
+                state.battery = BatteryObservation.mxw01(statusPayload: note.payload) ?? state.battery
+            }
             if isPD01, note.id == PD01.flowID {
                 state.flowFlags = note.payload.first ?? 0
                 return nil

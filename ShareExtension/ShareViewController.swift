@@ -27,6 +27,7 @@ final class ShareViewController: UIViewController {
 
         keepSheetOpenWhileSending()
         loadSharedFile()
+        Task { await flow.sheetOpened() }
     }
 
     override func viewDidDisappear(_ animated: Bool) {
