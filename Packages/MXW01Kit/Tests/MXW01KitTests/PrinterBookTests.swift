@@ -31,7 +31,7 @@ struct PrinterBookTests {
     func defaultNames() {
         let book = PrinterBook(defaults: store)
         book.add(study, name: "")
-        #expect(book.suggestedName == "MXW01 2")
+        #expect(book.suggestedName(for: .mxw01) == "MXW01 2")
         book.add(kitchen, name: "   ")
         #expect(book.printers.map(\.name) == ["MXW01", "MXW01 2"])
     }

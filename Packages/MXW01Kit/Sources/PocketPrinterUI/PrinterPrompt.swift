@@ -2,7 +2,7 @@ import MXW01Kit
 import SwiftUI
 
 extension View {
-    /// The switch-on, unreachable and Bluetooth dialogues for `printer`.
+    /// The switch-on, unreachable, out-of-paper and Bluetooth dialogues for `printer`.
     public func printerPrompt(_ printer: PrinterController) -> some View {
         modifier(PrinterPromptModifier(printer: printer))
     }
@@ -19,6 +19,9 @@ private struct PrinterPromptModifier: ViewModifier {
             case .unreachable:
                 Button("Try Again") { Task { await printer.retry() } }
                 Button("Cancel", role: .cancel) {}
+            case .outOfPaper:
+                Button("Try Again") { Task { await printer.retry() } }
+                Button("Cancel", role: .cancel) { Task { await printer.cancelPrint() } }
             case .bluetooth:
                 Button("OK", role: .cancel) {}
             }

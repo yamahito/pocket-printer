@@ -103,8 +103,8 @@ struct ChoosingPrinterTests {
     @Test("When I tap Find, then nearby printers are listed, closest first")
     func findListsClosestFirst() async {
         await transport.update { $0.nearby = [
-            DiscoveredPrinter(id: PrinterID("far-00AA"), signal: -80),
-            DiscoveredPrinter(id: PrinterID("near-11BB"), signal: -40),
+            DiscoveredPrinter(id: PrinterID("far-00AA"), name: "MXW01", signal: -80),
+            DiscoveredPrinter(id: PrinterID("near-11BB"), name: "MXW01", signal: -40),
         ] }
         let controller = makeController()
         await controller.find()
@@ -120,6 +120,17 @@ struct ChoosingPrinterTests {
         await controller.find()
         #expect(await transport.disconnectCount == 1)
         #expect(controller.connection == .disconnected)
+    }
+
+    @Test("Given nothing is nearby, when I tap Find, then it says so, but not before looking or when something was found")
+    func foundNothing() async {
+        let controller = makeController()
+        #expect(!controller.foundNothing)
+        await controller.find()
+        #expect(controller.foundNothing)
+        await transport.update { $0.nearby = [DiscoveredPrinter(id: PrinterID("x"), name: "MXW01", signal: -40)] }
+        await controller.find()
+        #expect(!controller.foundNothing)
     }
 
     @Test("Given Bluetooth is off, when I tap Find, then it says so")
@@ -146,18 +157,37 @@ struct ChoosingPrinterTests {
     @Test("The list is built from repeated sightings: latest signal, closest first, unreadable signals last")
     func sightings() {
         var scan = PrinterScan()
-        scan.saw(PrinterID("a"), signal: -50)
-        scan.saw(PrinterID("b"), signal: -60)
-        scan.saw(PrinterID("c"), signal: 127)  // CoreBluetooth's "no reading"
-        scan.saw(PrinterID("b"), signal: -30)
-        scan.saw(PrinterID("a"), signal: 127)  // keeps the earlier reading
+        scan.saw(PrinterID("a"), name: "MXW01", signal: -50)
+        scan.saw(PrinterID("b"), name: "MXW01", signal: -60)
+        scan.saw(PrinterID("c"), name: "MXW01", signal: 127)  // CoreBluetooth's "no reading"
+        scan.saw(PrinterID("b"), name: "MXW01", signal: -30)
+        scan.saw(PrinterID("a"), name: "MXW01", signal: 127)  // keeps the earlier reading
         #expect(scan.results.map(\.id.rawValue) == ["b", "a", "c"])
         #expect(scan.results.map(\.signal) == [-30, -50, nil])
     }
 
     @Test("A printer not yet named is labelled with part of its identifier, so two can be told apart")
     func label() {
-        #expect(DiscoveredPrinter(id: PrinterID("0E1F-c3a9"), signal: -40).label == "MXW01 · C3A9")
+        #expect(DiscoveredPrinter(id: PrinterID("0E1F-c3a9"), name: "MXW01", signal: -40).label == "MXW01 · C3A9")
+    }
+
+    @Test("Given the app wrongly believes it has lost a printer, when I tap Find, then it is let go anyway, or it would stay hidden")
+    func findReleasesAStaleLink() async {
+        await transport.update { $0.claimsDisconnectedAfterDataChunks = 3 }
+        let controller = makeController()
+        await controller.print(raster, intensity: 50)
+        #expect(controller.connection == .disconnected)
+        await controller.find()
+        #expect(await transport.isConnected == false)
+    }
+
+    @Test("Given the app wrongly believes it has lost a printer, when it goes to the background, then it is let go anyway")
+    func backgroundReleasesAStaleLink() async {
+        await transport.update { $0.claimsDisconnectedAfterDataChunks = 3 }
+        let controller = makeController()
+        await controller.print(raster, intensity: 50)
+        await controller.enteredBackground()
+        #expect(await transport.isConnected == false)
     }
 
     // MARK: Identify

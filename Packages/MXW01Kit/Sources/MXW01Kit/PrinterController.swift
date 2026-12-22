@@ -25,6 +25,8 @@ public final class PrinterController {
         /// Every attempt failed.
         case unreachable
         case bluetooth(ConnectionError)
+        /// The printer says it has no paper.
+        case outOfPaper(printer: String)
     }
 
     public private(set) var connection: Connection = .disconnected
@@ -38,8 +40,10 @@ public final class PrinterController {
             switch error {
             case .printerUnavailable, .printerNotFound: return .unreachable
             case .bluetoothOff, .bluetoothUnauthorized, .bluetoothUnsupported: return .bluetooth(error)
-            case .notAnMXW01: return nil
+            case .notAnMXW01, .unsupportedModel: return nil
             }
+        case .failed(.printer(.outOfPaper)):
+            return .outOfPaper(printer: targetName ?? "the printer")
         default:
             return nil
         }
@@ -54,6 +58,7 @@ public final class PrinterController {
         case .unreachable: return "Couldn't reach \(name)"
         case .bluetooth(.bluetoothOff): return "Bluetooth is off"
         case .bluetooth: return "Bluetooth isn't available"
+        case .outOfPaper: return "Out of paper"
         }
     }
 
@@ -61,6 +66,8 @@ public final class PrinterController {
     public private(set) var found: [DiscoveredPrinter] = []
     public private(set) var isFinding = false
     public private(set) var findError: ConnectionError?
+    /// The last `find()` finished without seeing any printer.
+    public private(set) var foundNothing = false
 
     public let book: PrinterBook
 
@@ -74,6 +81,7 @@ public final class PrinterController {
     private var targetName: String?
     /// The printer we are connected to, so a switch is noticed.
     @ObservationIgnored private var connectedPrinter: PrinterID?
+    @ObservationIgnored private var connectedModel = PrinterModel.mxw01
     private let transport: any PrinterTransport
     private let findDuration: Duration
     private let timings: PrintTimings
@@ -134,10 +142,15 @@ public final class PrinterController {
         idleTask?.cancel()
         found = []
         findError = nil
+        foundNothing = false
         // A connected printer doesn't advertise, so it wouldn't be seen.
         await disconnect()
         do throws(ConnectionError) {
             found = try await transport.findPrinters(for: findDuration)
+            foundNothing = found.isEmpty
+            for printer in found {
+                if let model = printer.model { book.setModel(model, for: printer.id) }
+            }
         } catch {
             findError = error
         }
@@ -166,9 +179,7 @@ public final class PrinterController {
 
         job = .printing
         do {
-            let outcome = try await PrintJob(raster: request.raster, intensity: request.intensity, timings: timings)
-                .run(on: transport, inbox: inbox)
-            job = .finished(outcome)
+            job = .finished(try await send(request))
         } catch let error as PrintError {
             job = .failed(error)
             if error == .disconnected {
@@ -200,7 +211,14 @@ public final class PrinterController {
         Task { await transport.disconnect() }
     }
 
-    /// Closes the "couldn't reach" or Bluetooth dialogue.
+    /// Cancel in the out-of-paper dialogue: gives up on the job and lets go of the printer.
+    public func cancelPrint() async {
+        dismissPrompt()
+        idleTask?.cancel()
+        await disconnect()
+    }
+
+    /// Closes the "couldn't reach", out-of-paper or Bluetooth dialogue.
     public func dismissPrompt() {
         guard let prompt, prompt != .switchOn else { return }
         job = .idle
@@ -213,12 +231,30 @@ public final class PrinterController {
     }
 
     public func disconnect() async {
-        guard connection != .disconnected else { return }
+        // Even if we think nothing is connected: a printer held by mistake is hidden from every device.
         await transport.disconnect()
         connection = .disconnected
     }
 
     // MARK: Private
+
+    private func send(_ request: Request) async throws -> PrintOutcome {
+        switch connectedModel {
+        case .mxw01:
+            try await PrintJob(raster: request.raster, intensity: request.intensity, timings: timings)
+                .run(on: transport, inbox: inbox)
+        case .pd01:
+            try await PD01Job(raster: request.raster, intensity: request.intensity, timings: timings)
+                .run(on: transport, inbox: inbox)
+        }
+    }
+
+    /// The model of a printer just connected to: what it calls itself, or else what was saved.
+    private func model(of printer: ConnectedPrinter) throws(ConnectionError) -> PrinterModel {
+        guard let name = printer.name, !name.isEmpty else { return book.printer(printer.id)?.model ?? .mxw01 }
+        guard let model = PrinterModel(advertisedName: name) else { throw .unsupportedModel(name) }
+        return model
+    }
 
     /// Tries to connect, retrying while the printer is off or busy. Returns false if it gave up or was cancelled.
     private func connect(to target: PrinterID?) async -> Bool {
@@ -229,11 +265,20 @@ public final class PrinterController {
             do throws(ConnectionError) {
                 let printer = try await transport.connect(to: target, timeout: timeout)
                 guard !Task.isCancelled else { return await stopConnecting() }
+                let model: PrinterModel
+                do {
+                    model = try self.model(of: printer)
+                } catch {
+                    await transport.disconnect()
+                    throw error
+                }
+                book.setModel(model, for: printer.id)
                 if target == nil {
                     // The first printer ever used is saved without having to visit the printer list.
-                    book.add(printer, name: "")
+                    book.add(printer.id, name: "", model: model)
                 }
-                connectedPrinter = printer
+                connectedPrinter = printer.id
+                connectedModel = model
                 inbox.reset()
                 connection = .connected
                 return true

@@ -15,7 +15,7 @@ public struct PicturePreview: View {
             .opacity(composer.isLoading ? 0.4 : 1)
             .overlay { if composer.isLoading { ProgressView() } }
             .overlay(alignment: .topTrailing) {
-                if composer.source != .testPattern {
+                if composer.hasChosenPicture {
                     Button {
                         Task { await composer.turn() }
                     } label: {

@@ -17,6 +17,8 @@ extension PrinterController.Prompt {
             "Pocket Printer can't reach it. Switch it on, or disconnect it from your other device. Printing will start as soon as it's found."
         case .unreachable:
             "Check the printer is switched on, charged, nearby, and not connected to another device."
+        case .outOfPaper(let printer):
+            "Put paper in \(printer), close the lid, then try again."
         case .bluetooth(let error):
             PrintError.connection(error).message
         }

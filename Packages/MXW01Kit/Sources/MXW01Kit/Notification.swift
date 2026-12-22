@@ -12,6 +12,33 @@ public struct PrinterNotification: Equatable, Sendable {
         id = bytes[2]
         payload = Array(bytes[6..<(6 + length)])
     }
+
+    /// Everything in one notification. MXW01 sends one frame at a time; a PD01 (`51 78`) may send
+    /// several, and its checksums are checked.
+    static func all(in bytes: [UInt8]) -> [PrinterNotification] {
+        if let single = PrinterNotification(bytes: bytes) { return [single] }
+        var found: [PrinterNotification] = []
+        var start = 0
+        while start + 8 <= bytes.count {
+            let length = Int(bytes[start + 4]) | Int(bytes[start + 5]) << 8
+            let end = start + 8 + length
+            if bytes[start] == 0x51, bytes[start + 1] == 0x78, end <= bytes.count, bytes[end - 1] == 0xFF {
+                let payload = Array(bytes[(start + 6)..<(start + 6 + length)])
+                if bytes[end - 2] == CRC8.checksum(payload) {
+                    found.append(PrinterNotification(id: bytes[start + 2], payload: payload))
+                    start = end
+                    continue
+                }
+            }
+            start += 1
+        }
+        return found
+    }
+
+    private init(id: UInt8, payload: [UInt8]) {
+        self.id = id
+        self.payload = payload
+    }
 }
 
 public enum PrinterProblem: Equatable, Sendable {

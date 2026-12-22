@@ -22,6 +22,9 @@ actor FakePrinter: PrinterTransport {
         /// Makes each image data write take this long, to observe a job mid-send.
         var dataWriteDelay: Duration?
         var nearby: [DiscoveredPrinter] = []
+        var name: String? = "MXW01"
+        /// Says the link was lost part-way, while really still holding it.
+        var claimsDisconnectedAfterDataChunks: Int?
         var findError: ConnectionError?
         var findDelay: Duration?
     }
@@ -59,7 +62,7 @@ actor FakePrinter: PrinterTransport {
         self.handler = handler
     }
 
-    func connect(to printer: PrinterID?, timeout: Duration) async throws(ConnectionError) -> PrinterID {
+    func connect(to printer: PrinterID?, timeout: Duration) async throws(ConnectionError) -> ConnectedPrinter {
         connectRequests.append(printer)
         connectTimeouts.append(timeout)
         let result = behaviour.connectResults.isEmpty
@@ -67,7 +70,7 @@ actor FakePrinter: PrinterTransport {
             : behaviour.connectResults.removeFirst()
         let id = try result.get()
         isConnected = true
-        return id
+        return ConnectedPrinter(id: id, name: behaviour.name)
     }
 
     func findPrinters(for duration: Duration) async throws(ConnectionError) -> [DiscoveredPrinter] {
@@ -91,10 +94,16 @@ actor FakePrinter: PrinterTransport {
         }
     }
 
+    func writeCommandStream(_ bytes: [UInt8]) throws(TransportError) { try writeCommand(bytes) }
+
     func writeData(_ bytes: [UInt8]) async throws(TransportError) {
         if let delay = behaviour.dataWriteDelay { try? await Task.sleep(for: delay) }
         guard isConnected else { throw .disconnected }
         writes.append(.data(bytes))
+        if let limit = behaviour.claimsDisconnectedAfterDataChunks, dataWrites.count >= limit {
+            handler?(.disconnected)
+            throw .disconnected
+        }
         if let limit = behaviour.disconnectsAfterDataChunks, dataWrites.count >= limit {
             isConnected = false
             handler?(.disconnected)

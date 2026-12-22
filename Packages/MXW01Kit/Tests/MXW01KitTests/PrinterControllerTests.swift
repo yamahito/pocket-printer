@@ -120,7 +120,7 @@ struct PrinterControllerTests {
         await controller.print(raster, intensity: 0x5D)
         #expect(controller.job == .failed(.connection(.notAnMXW01)))
         #expect(PrintError.connection(.notAnMXW01).message
-                == "Connected, but the device doesn't look like an MXW01 printer.")
+                == "Connected, but the device doesn't look like a printer this app can use.")
         #expect(await printer.connectRequests.count == 1)
     }
 }

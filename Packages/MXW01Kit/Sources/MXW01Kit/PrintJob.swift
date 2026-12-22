@@ -7,18 +7,26 @@ public struct PrintTimings: Sendable {
     public var completionLinesPerSecond: Double
     public var statusPollInterval: Duration
     public var readyTimeout: Duration
+    // PD01 only:
+    public var betweenSetup: Duration
+    /// How long it may ask us to pause.
+    public var flowTimeout: Duration
+    /// Time for it to print what it holds before letting go.
+    public var settle: Duration
 
     /// Values from the reference implementation.
     public static let standard = PrintTimings(
         afterIntensity: .milliseconds(100), betweenChunks: .milliseconds(15), afterFlush: .milliseconds(100),
         replyTimeout: .seconds(7), completionBaseTimeout: .seconds(15), completionLinesPerSecond: 15,
-        statusPollInterval: .milliseconds(500), readyTimeout: .seconds(10))
+        statusPollInterval: .milliseconds(500), readyTimeout: .seconds(10),
+        betweenSetup: .milliseconds(20), flowTimeout: .seconds(30), settle: .seconds(2))
 
     /// No pacing and short timeouts, for tests.
     static let fast = PrintTimings(
         afterIntensity: .zero, betweenChunks: .zero, afterFlush: .zero,
         replyTimeout: .milliseconds(200), completionBaseTimeout: .milliseconds(200), completionLinesPerSecond: 1_000_000,
-        statusPollInterval: .milliseconds(1), readyTimeout: .milliseconds(100))
+        statusPollInterval: .milliseconds(1), readyTimeout: .milliseconds(100),
+        betweenSetup: .zero, flowTimeout: .seconds(1), settle: .zero)
 
     func completionTimeout(lines: Int) -> Duration {
         completionBaseTimeout + .seconds(Double(lines) / completionLinesPerSecond)
@@ -35,6 +43,7 @@ public enum PrintError: Error, Equatable, Sendable {
     case connection(ConnectionError)
     case printer(PrinterProblem)
     case noReply(CommandID)
+    case noPD01Reply
     case printRequestRejected(UInt8)
     case printerBusy
     case disconnected
@@ -44,14 +53,16 @@ public enum PrintError: Error, Equatable, Sendable {
         case .connection(.bluetoothOff): "Bluetooth is off. Turn it on in Control Centre."
         case .connection(.bluetoothUnauthorized): "Bluetooth permission is off. Allow it in Settings › Pocket Printer."
         case .connection(.bluetoothUnsupported): "This device doesn't support Bluetooth LE."
-        case .connection(.printerNotFound): "No MXW01 printer found. Check it is switched on, nearby, and not connected to another device."
-        case .connection(.notAnMXW01): "Connected, but the device doesn't look like an MXW01 printer."
+        case .connection(.printerNotFound): "No printer found. Check it is switched on, nearby, and not connected to another device."
+        case .connection(.notAnMXW01): "Connected, but the device doesn't look like a printer this app can use."
+        case .connection(.unsupportedModel(let name)): "Pocket Printer can't print to this model (\(name)) yet."
         case .connection(.printerUnavailable): "Printer not available. It may be switched off or in use by another device."
         case .printer(.outOfPaper): "Out of paper."
         case .printer(.overheated): "The printer is too hot. Let it cool down and try again."
         case .printer(.lowBattery): "The printer's battery is too low. Charge it and try again."
         case .printer(.unknown(let code)): "The printer reported error code \(code)."
         case .noReply(let command): "The printer didn't reply (command \(String(command.rawValue, radix: 16, uppercase: true)))."
+        case .noPD01Reply: "The printer didn't reply (PD01 state)."
         case .printRequestRejected: "The printer wasn't ready for the job. Try again in a moment."
         case .printerBusy: "The printer is busy or still starting up. Try again in a moment."
         case .disconnected: "The printer disconnected during the job."

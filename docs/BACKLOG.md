@@ -4,11 +4,8 @@ Not agreed or designed yet. Scenarios come first, as usual.
 
 - A layout for larger iOS devices
 - A Mac version?
-- More 1-bit styles besides Photo (Floyd-Steinberg) and Text (threshold)
-  - Atkinson dithering, for a lighter, crisper look
-  - Bayer (ordered) dithering, for a regular pattern
-  - A brightness and contrast adjustment, as 1-bit prints can be heavy in the mid-tones
-  - A test picture for comparing styles on paper: the ball-and-block one in commit `1c86a2a` (`ComparisonPrint.picture`)
+- An Auto style that picks from the picture, on the device. Telling text from photos looks feasible; choosing between Photo, Crisp and Pattern is mostly taste, so compare them on paper first
+- Brightness, contrast and darkness kept for each printer, if printers turn out to differ. They are shared by all printers now
 - Distribution without reinstalling, including to family: TestFlight first, the App Store maybe later. See [APP-STORE.md](APP-STORE.md)
 - A demo printer with on-screen paper, for App Review and for trying without a printer. Draft scenarios in [DEMO-MODE.md](DEMO-MODE.md)
 - Open source the repository? (author email in the history, licence and credits to settle first)

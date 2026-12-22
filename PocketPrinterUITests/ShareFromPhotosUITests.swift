@@ -47,7 +47,7 @@ final class ShareFromPhotosUITests: XCTestCase {
         XCTAssertTrue(waitUntilEnabled(print), "Print never became available.\n\(photos.debugDescription)")
         XCTAssertTrue(print.isHittable, "Print should be reachable without scrolling, however tall the picture")
         XCTAssertTrue(photos.descendants(matching: .any)["printPreview"].exists, "No preview.\n\(photos.debugDescription)")
-        XCTAssertTrue(photos.buttons["Style"].exists || photos.staticTexts["Style"].exists, "No Style picker")
+        XCTAssertTrue(photos.buttons["stylePicker"].exists, "No Style picker")
         let screenshot = XCTAttachment(screenshot: photos.screenshot())
         screenshot.name = "Print sheet"
         screenshot.lifetime = .keepAlways
@@ -77,14 +77,17 @@ final class ShareFromPhotosUITests: XCTestCase {
         add(turned)
 
         // Darkness is below the picture: scroll to it. Print stays in reach.
-        let slider = photos.sliders.firstMatch
-        for _ in 0..<3 where !(slider.exists && slider.isHittable) { photos.swipeUp() }
+        let slider = photos.sliders["darknessSlider"]
+        for _ in 0..<6 where !(slider.exists && slider.isHittable) { photos.swipeUp() }
         XCTAssertTrue(slider.exists && slider.isHittable, "No darkness slider.\n\(photos.debugDescription)")
         XCTAssertTrue(print.isHittable)
         let scrolled = XCTAttachment(screenshot: photos.screenshot())
         scrolled.name = "Scrolled"
         scrolled.lifetime = .keepAlways
         add(scrolled)
+
+        XCTAssertTrue(photos.sliders["brightnessSlider"].exists, "No brightness slider.\n\(photos.debugDescription)")
+        XCTAssertTrue(photos.sliders["contrastSlider"].exists, "No contrast slider.\n\(photos.debugDescription)")
 
         // Cancel closes the sheet without printing.
         photos.buttons["Cancel"].tap()

@@ -44,7 +44,7 @@ struct DitherTests {
         }
     }
 
-    @Test("Pure black and pure white stay pure in both modes", arguments: DitherMode.allCases)
+    @Test("Given pure black or pure white areas, when any style is used, then they stay solid", arguments: DitherMode.allCases)
     func pureStaysPure(mode: DitherMode) {
         // Left half black, right half white.
         var pixels = [UInt8]()
