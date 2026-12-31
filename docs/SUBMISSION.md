@@ -54,7 +54,7 @@ On my personal GitHub Pages, in a public `yamahito.github.io` repo. The pages ar
 - Support: https://yamahito.github.io/pocket-printer/
 - Privacy policy: https://yamahito.github.io/pocket-printer/privacy/
 
-Both still need a real support email in place of `SUPPORT_EMAIL`.
+Both give tom@yamahito.net as the support email. It forwards to my normal Gmail (tested 31 December 2026).
 
 ## 4. Upload (on the Mac)
 

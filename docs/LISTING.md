@@ -47,6 +47,7 @@ thermal,cat printer,mini printer,MXW01,PD01,sticker,photo printer,print photo,sh
 
 - Support: https://yamahito.github.io/pocket-printer/
 - Privacy policy: https://yamahito.github.io/pocket-printer/privacy/
+- Support email (on both pages, and the App Review contact): tom@yamahito.net
 
 ## Category
 
