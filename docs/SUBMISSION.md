@@ -71,6 +71,6 @@ Both give tom@yamahito.net as the support email. It forwards to my normal Gmail 
 3. **Pricing and Availability**: Free, all countries. Under **Apple Vision Pro**, untick making the iPhone app available on Vision Pro, as it hasn't been tested there in this form.
 4. **App Privacy**: Data Not Collected; add the privacy policy URL.
 5. **Age rating questionnaire**: no to everything, so the lowest rating.
-6. **Listing**: subtitle, description, keywords, support URL, screenshots (iPhone 6.9-inch only). Claude can draft the text.
+6. **Listing**: subtitle, description, keywords, support URL, screenshots (iPhone 6.9-inch and 6.3-inch). Claude can draft the text.
 7. **App Review Information**: notes saying the app needs a MXW01 or PD01 printer, with videos of real prints attached, and how to use demo mode if it's in.
 8. **Submit for Review.**

@@ -82,6 +82,9 @@ Attach videos of, at least:
 
 ## Screenshots
 
-- **iPhone 6.9-inch** (1320 × 2868), 3 to 10 of them. Suggested: the print sheet over Photos, the preview with styles, the Printers screen, a photo of a real print.
+- **iPhone 6.9-inch** (1320 × 2868), 3 to 10 of them, from the iPhone 17 Pro Max simulator.
+- **iPhone 6.3-inch** (1206 × 2622), the same shots from the iPhone 17 Pro simulator. App Store Connect won't add the version for review without this "medium display" size (December 2026).
+
+Used for 1.0, in order: Pocket Printer in the Photos share sheet, the print sheet with a photo, the style menu, the Printers screen, the main screen. The photo is a generated stock-style picture of a cat, and the printers are the app's demo printers.
 
 iPad and Vision Pro aren't targets, so no screenshots are needed for them.
