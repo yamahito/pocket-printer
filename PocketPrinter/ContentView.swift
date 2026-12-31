@@ -95,6 +95,13 @@ struct ContentView: View {
                 } footer: {
                     Text(Darkness.explanation)
                 }
+
+                Section("About") {
+                    NavigationLink("Acknowledgements") {
+                        AcknowledgementsView()
+                    }
+                    .accessibilityIdentifier("acknowledgementsLink")
+                }
             }
             .safeAreaInset(edge: .bottom) { JobStatusBar(printer: printer) }
             .navigationTitle("Pocket Printer")

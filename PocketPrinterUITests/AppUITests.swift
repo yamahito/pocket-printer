@@ -19,4 +19,22 @@ final class AppUITests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
     }
+
+    func testAcknowledgementsShowEachProjectsLicence() {
+        let app = XCUIApplication()
+        app.launch()
+        let link = app.buttons["acknowledgementsLink"]
+        for _ in 0..<5 where !link.isHittable { app.swipeUp() }
+        link.tap()
+        XCTAssertTrue(app.navigationBars["Acknowledgements"].waitForExistence(timeout: 5))
+        for project in ["MXW01-catprinter", "pd01printer", "meowprint"] {
+            let licence = app.buttons["licence-\(project)"]
+            for _ in 0..<5 where !licence.isHittable { app.swipeUp() }
+            XCTAssertTrue(licence.exists, "\(project) should be credited")
+            licence.tap()
+            let notice = app.staticTexts["notice-\(project)"]
+            XCTAssertTrue(notice.waitForExistence(timeout: 5))
+            XCTAssertTrue(notice.label.hasPrefix("MIT License"), "\(project) should show its MIT notice")
+        }
+    }
 }

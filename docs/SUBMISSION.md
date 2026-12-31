@@ -41,7 +41,7 @@ Done:
 To do:
 
 - [x] **Signing**: the paid team kept Team ID `BURGC3PVY5`, which the project already uses
-- [ ] **Acknowledgements screen** with the MIT notices (scenarios first)
+- [x] **Acknowledgements screen** (About › Acknowledgements) with each project's MIT notice. Written but not yet built or run: build on the Mac and run the tests
 - [x] **iPad dropped** as a target for now: the targets are iPhone and Vision Pro. iPads run the iPhone version. An iPad layout stays in the backlog
 - [x] **Demo mode**: submit with videos first; build demo mode after, or sooner if Apple rejects because it can't test ([DEMO-MODE.md](DEMO-MODE.md))
 - [x] **README** updated, with the supported printers
