@@ -42,7 +42,8 @@ To do:
 
 - [x] **Signing**: the paid team kept Team ID `BURGC3PVY5`, which the project already uses
 - [x] **Acknowledgements screen** (About › Acknowledgements) with each project's MIT notice. Written but not yet built or run: build on the Mac and run the tests
-- [x] **iPad dropped** as a target for now: the targets are iPhone and Vision Pro. iPads run the iPhone version. An iPad layout stays in the backlog
+- [x] **Vision Pro dropped** for the first release (31 December 2026): pairing it with Xcode didn't work on the network available. Bring it back in an update
+- [x] **iPad dropped** as a target for now: iPads run the iPhone version. An iPad layout stays in the backlog
 - [x] **Demo mode**: submit with videos first; build demo mode after, or sooner if Apple rejects because it can't test ([DEMO-MODE.md](DEMO-MODE.md))
 - [x] **README** updated, with the supported printers
 - [x] **Listing text and review notes** drafted in [LISTING.md](LISTING.md)
@@ -62,15 +63,14 @@ Both give tom@yamahito.net as the support email. It forwards to my normal Gmail 
 
 1. Open the project, choose **Any iOS Device** as the destination, then **Product › Archive**.
 2. In the Organizer: **Distribute App › App Store Connect › Upload**.
-3. Do the same with **Any visionOS Device** for the Vision Pro version. Both go to the same app record.
 
 ## 5. App Store Connect
 
-1. **Apps › + › New App**: platforms iOS and visionOS, name, primary language English (UK), the app's bundle ID, any SKU (e.g. `pocketprinter`). The name has to be unique on the store; App Store Connect tells you if it's taken.
+1. **Apps › + › New App**: platform iOS, name, primary language English (UK), the app's bundle ID, any SKU (e.g. `pocketprinter`). The name has to be unique on the store; App Store Connect tells you if it's taken.
 2. **TestFlight**: add family as internal testers (Users and Access first), and send them the first build. No review needed.
-3. **Pricing and Availability**: Free, all countries.
+3. **Pricing and Availability**: Free, all countries. Under **Apple Vision Pro**, untick making the iPhone app available on Vision Pro, as it hasn't been tested there in this form.
 4. **App Privacy**: Data Not Collected; add the privacy policy URL.
 5. **Age rating questionnaire**: no to everything, so the lowest rating.
-6. **Listing**: subtitle, description, keywords, support URL, screenshots (iPhone 6.9-inch and Vision Pro, plus iPad if it stays). Claude can draft the text.
+6. **Listing**: subtitle, description, keywords, support URL, screenshots (iPhone 6.9-inch only). Claude can draft the text.
 7. **App Review Information**: notes saying the app needs a MXW01 or PD01 printer, with videos of real prints attached, and how to use demo mode if it's in.
 8. **Submit for Review.**

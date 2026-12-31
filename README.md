@@ -1,8 +1,10 @@
 # Pocket Printer
 
-An iPhone and Apple Vision Pro app for printing to pocket thermal printers over Bluetooth LE, straight from the share sheet, without saving anything to Photos.
+An iPhone app for printing to pocket thermal printers over Bluetooth LE, straight from the share sheet, without saving anything to Photos.
 
 Supported printers: **MXW01** and **PD01**.
+
+It ran on Apple Vision Pro too, but Vision Pro is left out of the first App Store release until it can be tested properly. Its settings (the visionOS icon and deployment target) are still in the project.
 
 > Being prepared for the App Store. See [docs/SUBMISSION.md](docs/SUBMISSION.md). The support and privacy pages are in `site/`.
 
@@ -35,7 +37,7 @@ Supported printers: **MXW01** and **PD01**.
 ## Project layout
 
 ```
-PocketPrinter.xcodeproj      The app (iPhone and Vision Pro), its share extension, and UI tests
+PocketPrinter.xcodeproj      The app (iPhone), its share extension, and UI tests
 PocketPrinter/               SwiftUI app (the screen and the app lifecycle)
 ShareExtension/              The share sheet entry point
 ShareExtension-Info.plist    When the share sheet offers Pocket Printer (exactly one image or PDF)
@@ -57,11 +59,11 @@ The app talks to the printer through the `PrinterTransport` protocol. The app us
 
 ## Building and running
 
-You need Xcode 26 with the **iOS** platform installed (**Xcode › Settings › Components**). Install **visionOS** too to run on Vision Pro or its simulator.
+You need Xcode 26 with the **iOS** platform installed (**Xcode › Settings › Components**).
 
 1. Open `PocketPrinter.xcodeproj`.
 2. For both the **PocketPrinter** and **ShareExtension** targets, open **Signing & Capabilities** and choose your **Personal Team**. If Xcode says a bundle ID or the App Group is taken, change `com.yamahito` to something unique everywhere it appears, including the App Group in both `.entitlements` files and `SharedSettings.appGroup`.
-3. Choose your iPhone or Vision Pro as the run destination, then press **⌘R**.
+3. Choose your iPhone as the run destination, then press **⌘R**.
 4. On the device, the first time only: trust the developer certificate in **Settings › General › VPN & Device Management**, and turn on **Developer Mode** if asked.
 
 Apps signed with a free account stop opening after 7 days. Run the app from Xcode again to renew it.

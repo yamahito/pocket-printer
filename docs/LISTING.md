@@ -18,7 +18,7 @@ Print photos, screenshots and PDFs from the share sheet to a pocket thermal prin
 
 ## Description (4,000)
 
-Print straight from the share sheet to a pocket thermal printer, on iPhone and Apple Vision Pro.
+Print straight from the share sheet to a pocket thermal printer, on iPhone.
 
 Share one photo, screenshot, image or PDF to Pocket Printer, check the preview, and tap Print. The sheet closes itself when the printer finishes, so you're back in the app you came from.
 
@@ -34,7 +34,7 @@ FEATURES
 • Landscape pictures turn to run along the paper, to print bigger
 • PDFs print their first page at full paper width
 • Save several printers with names, and switch between them
-• Lets go of the printer after each print, so another phone or Vision Pro can use it
+• Lets go of the printer after each print, so another phone or tablet can use it
 
 PRIVATE BY DESIGN
 Nothing is uploaded, nothing is saved to Photos, and the app has no accounts, analytics or ads. Pictures go only from your device to your printer, over Bluetooth.
@@ -69,7 +69,7 @@ Free, in all countries and regions.
 
 > Pocket Printer prints to MXW01 and PD01 pocket thermal printers over Bluetooth LE. Without one of these printers, the app can't print: it will look for printers and say none were found.
 >
-> The attached videos show it printing on real printers: from the share sheet in Photos, from inside the app, and on Apple Vision Pro.
+> The attached videos show it printing on real printers: from the share sheet in Photos, and from inside the app.
 >
 > To try the share sheet: open Photos, select one photo, tap Share, and choose Pocket Printer. The print sheet shows the preview, and the style and darkness settings.
 >
@@ -79,11 +79,9 @@ Attach videos of, at least:
 1. Finding a printer in **Printers**, from a fresh install with the Bluetooth prompt.
 2. Printing a photo from the Photos share sheet, with the printer and paper in shot.
 3. Printing from inside the app.
-4. Printing on Vision Pro.
 
 ## Screenshots
 
 - **iPhone 6.9-inch** (1320 × 2868), 3 to 10 of them. Suggested: the print sheet over Photos, the preview with styles, the Printers screen, a photo of a real print.
-- **Apple Vision Pro** (3840 × 2160), 1 to 10.
 
-iPad isn't a target, so no iPad screenshots are needed.
+iPad and Vision Pro aren't targets, so no screenshots are needed for them.

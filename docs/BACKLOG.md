@@ -3,6 +3,7 @@
 Not agreed or designed yet. Scenarios come first, as usual.
 
 - A layout for larger iOS devices
+- Bring Vision Pro back: switch the visionOS platform on again in the project, test on the headset, and add it to the App Store record
 - A Mac version?
 - An Auto style that picks from the picture, on the device. Telling text from photos looks feasible; choosing between Photo, Crisp and Pattern is mostly taste, so compare them on paper first
 - Brightness, contrast and darkness kept for each printer, if printers turn out to differ. They are shared by all printers now
