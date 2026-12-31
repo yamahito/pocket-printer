@@ -40,15 +40,21 @@ Done:
 
 To do:
 
-- [ ] **Signing**: switch both targets to the new Team ID. If Xcode says a bundle ID or the App Group is taken, change `com.yamahito` throughout (the README explains where)
+- [x] **Signing**: the paid team kept Team ID `BURGC3PVY5`, which the project already uses
 - [ ] **Acknowledgements screen** with the MIT notices (scenarios first)
-- [ ] **iPad: decide.** The project targets iPad as well as iPhone and Vision Pro, so the store wants 13-inch iPad screenshots and reviews the iPad layout, which isn't designed yet (backlog: "A layout for larger iOS devices"). Either design it, or drop iPad as a target: the iPhone version still runs on iPads, just not full-screen
-- [ ] **Demo mode: decide** whether to build it before the first review ([DEMO-MODE.md](DEMO-MODE.md)), or submit with videos and add it after
-- [ ] **README**: replace "Not for the App Store", and list supported printers (MXW01, PD01)
+- [x] **iPad dropped** as a target for now: the targets are iPhone and Vision Pro. iPads run the iPhone version. An iPad layout stays in the backlog
+- [x] **Demo mode**: submit with videos first; build demo mode after, or sooner if Apple rejects because it can't test ([DEMO-MODE.md](DEMO-MODE.md))
+- [x] **README** updated, with the supported printers
+- [x] **Listing text and review notes** drafted in [LISTING.md](LISTING.md)
 
 ## 3. Public pages
 
-The listing needs a **privacy policy URL** and a **support URL**, both public. That depends on the open GitHub organisation decision. Claude can write both pages: the privacy policy says nothing is collected, and images go only to the printer.
+On my personal GitHub Pages, in a public `yamahito.github.io` repo. The pages are drafted in `site/` in this repo:
+
+- Support: https://yamahito.github.io/pocket-printer/
+- Privacy policy: https://yamahito.github.io/pocket-printer/privacy/
+
+Both still need a real support email in place of `SUPPORT_EMAIL`.
 
 ## 4. Upload (on the Mac)
 

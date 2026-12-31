@@ -1,8 +1,10 @@
 # Pocket Printer
 
-A personal iPhone and Apple Vision Pro app for printing to an **MXW01 "cat" thermal printer** over Bluetooth LE, eventually straight from the share menu, without saving anything to Photos.
+An iPhone and Apple Vision Pro app for printing to pocket thermal printers over Bluetooth LE, straight from the share sheet, without saving anything to Photos.
 
-> Personal project, signed with a free Apple developer account. Not for the App Store.
+Supported printers: **MXW01** and **PD01**.
+
+> Being prepared for the App Store. See [docs/SUBMISSION.md](docs/SUBMISSION.md). The support and privacy pages are in `site/`.
 
 ## Status
 
