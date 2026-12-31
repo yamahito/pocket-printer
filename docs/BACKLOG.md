@@ -8,7 +8,7 @@ Not agreed or designed yet. Scenarios come first, as usual.
 - Brightness, contrast and darkness kept for each printer, if printers turn out to differ. They are shared by all printers now
 - Distribution without reinstalling, including to family: TestFlight first, the App Store maybe later. See [APP-STORE.md](APP-STORE.md)
 - A demo printer with on-screen paper, for App Review and for trying without a printer. Draft scenarios in [DEMO-MODE.md](DEMO-MODE.md)
-- Open source the repository? (author email in the history, licence and credits to settle first)
+- Choose a licence for the repository before it goes public
 
 ## Tried and dropped
 
