@@ -49,10 +49,12 @@ To do:
 
 ## 3. Public pages
 
-On my personal GitHub Pages, in a public `yamahito.github.io` repo. The pages are drafted in `site/` in this repo:
+On GitHub Pages, from this repo. The pages are in `site/`, and `.github/workflows/pages.yml` publishes them whenever `site/` changes on main:
 
 - Support: https://yamahito.github.io/pocket-printer/
 - Privacy policy: https://yamahito.github.io/pocket-printer/privacy/
+
+To switch it on: merge to main, make this repo public (Settings › General › Danger Zone), then under Settings › Pages choose **GitHub Actions** as the source and run the "Publish pages" workflow once from the Actions tab.
 
 Both give tom@yamahito.net as the support email. It forwards to my normal Gmail (tested 31 December 2026).
 
