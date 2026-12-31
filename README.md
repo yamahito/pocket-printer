@@ -87,3 +87,7 @@ Tests are named as Given/When/Then scenarios, so the test list reads as the app'
 ## Credits
 
 The MXW01 protocol comes from the reverse-engineering in [dave9123/MXW01-catprinter](https://github.com/dave9123/MXW01-catprinter), a fork of [jeremy46231/MXW01-catprinter](https://github.com/jeremy46231/MXW01-catprinter), based on rbaron's catprinter. The PD01 protocol comes from [yeicor/pd01printer](https://github.com/yeicor/pd01printer), with notes from [velikodniy/meowprint](https://github.com/velikodniy/meowprint). All three are MIT-licensed, and the app shows their notices under **About › Acknowledgements** (`Acknowledgement.all` in MXW01Kit).
+
+## Licence
+
+MIT. See [LICENSE](LICENSE). The printer protocols come from the MIT-licensed projects listed under Credits.
