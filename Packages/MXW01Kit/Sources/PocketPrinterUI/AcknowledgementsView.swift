@@ -15,13 +15,17 @@ public struct AcknowledgementsView: View {
                     LabeledContent("Used for", value: credit.usedFor)
                     LabeledContent("By", value: credit.authors)
                     Link(credit.url.absoluteString, destination: credit.url)
-                    DisclosureGroup(credit.licence) {
+                    // The row's identifier goes on its label: on the DisclosureGroup
+                    // itself it would also replace the notice's identifier.
+                    DisclosureGroup {
                         Text(credit.notice)
                             .font(.footnote)
                             .textSelection(.enabled)
                             .accessibilityIdentifier("notice-\(credit.project)")
+                    } label: {
+                        Text(credit.licence)
+                            .accessibilityIdentifier("licence-\(credit.project)")
                     }
-                    .accessibilityIdentifier("licence-\(credit.project)")
                 } header: {
                     Text(credit.project)
                 }
